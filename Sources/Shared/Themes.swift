@@ -29,30 +29,36 @@ public enum WidgetSize: String, CaseIterable { case small, medium
     public var title: String { self == .small ? "Small Widget" : "Medium Widget" }
 }
 
-/// The drawn designs. "next" ones show only the next prayer; "all" ones show every prayer.
+/// The drawn designs. Names match the presentation library (PrayerLayout). "next" ones feature one prayer; "all" ones list every prayer.
 public enum WidgetDesign: String, CaseIterable {
-    case nextPill, nextRing, nextTile                          // small
-    case nextWide, nextArch                                    // medium, next prayer
-    case allColumns, allArch, allTimeline, allTiles            // medium, all prayers
+    case centered, ring, icon, landscape, editorial, arch                                              // next prayer
+    case compactPairs, compactHeaders, compactRows, cityTable, panorama, splitArch, timeline, cards, cityTimeline   // all prayers
 
-    public var isNext: Bool { [.nextPill, .nextRing, .nextTile, .nextWide, .nextArch].contains(self) }
+    public var isNext: Bool { [.centered, .ring, .icon, .landscape, .editorial, .arch].contains(self) }
     public func supports(_ size: WidgetSize) -> Bool {
         switch self {
-        case .nextPill, .nextRing, .nextTile: return size == .small
-        default: return size == .medium
+        case .centered, .ring, .icon, .compactPairs, .compactHeaders, .compactRows, .cityTable: return size == .small
+        case .landscape: return true
+        case .editorial, .arch, .panorama, .splitArch, .timeline, .cards, .cityTimeline: return size == .medium
         }
     }
     public var title: String {
         switch self {
-        case .nextPill: return "Next prayer · Label"
-        case .nextRing: return "Next prayer · Ring"
-        case .nextTile: return "Next prayer · Icon"
-        case .nextWide: return "Next prayer · Wide"
-        case .nextArch: return "Next prayer · Mosque arch"
-        case .allColumns: return "All prayers · Columns"
-        case .allArch: return "All prayers · Mosque arch"
-        case .allTimeline: return "All prayers · Timeline"
-        case .allTiles: return "All prayers · Icons"
+        case .centered: return "Next prayer · Label"
+        case .ring: return "Next prayer · Ring"
+        case .icon: return "Next prayer · Icon"
+        case .landscape: return "Next prayer · Skyline"
+        case .editorial: return "Next prayer · Wide"
+        case .arch: return "Next prayer · Mosque arch"
+        case .compactPairs: return "All prayers · Pill pairs"
+        case .compactHeaders: return "All prayers · Headed table"
+        case .compactRows: return "All prayers · Rows"
+        case .cityTable: return "All prayers · Masjid table"
+        case .panorama: return "All prayers · Skyline"
+        case .splitArch: return "All prayers · Mosque arch"
+        case .timeline: return "All prayers · Timeline"
+        case .cards: return "All prayers · Icons"
+        case .cityTimeline: return "All prayers · Masjid timeline"
         }
     }
 }
@@ -80,7 +86,7 @@ public struct WidgetLayout: Hashable, Identifiable {
     }
 
     public static func fallback(for size: WidgetSize) -> WidgetLayout {
-        size == .small ? WidgetLayout(.nextPill, jamaah: false) : WidgetLayout(.allColumns, jamaah: false)
+        size == .small ? WidgetLayout(.centered, jamaah: false) : WidgetLayout(.panorama, jamaah: false)
     }
 
     /// The layout actually drawn for a size: the chosen one if it fits, else the default for that size.

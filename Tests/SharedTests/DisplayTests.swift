@@ -20,24 +20,24 @@ final class DisplayTests: XCTestCase {
 
     func testLayoutsOnlyOfferedWhereTheyFit() {
         let small = WidgetLayout.options(for: .small), medium = WidgetLayout.options(for: .medium)
-        XCTAssertEqual(small.count, 6)      // 3 designs, start only then with jama'ah
-        XCTAssertEqual(medium.count, 12)    // 2 next + 4 all, each twice
+        XCTAssertEqual(small.count, 16)     // 4 next + 4 all, each start-only then with jama'ah
+        XCTAssertEqual(medium.count, 16)    // 3 next + 5 all, each twice
         for l in small { XCTAssertTrue(l.design.supports(.small)) }
         for l in medium { XCTAssertTrue(l.design.supports(.medium)) }
-        XCTAssertEqual(WidgetLayout.options(for: .medium, includeJamaah: false).count, 6)
+        XCTAssertEqual(WidgetLayout.options(for: .medium, includeJamaah: false).count, 8)
     }
 
     func testCarouselOrderIsNextThenAllStartThenJamaah() {
         let m = WidgetLayout.options(for: .medium)
-        XCTAssertEqual(m.map(\.id).prefix(4), ["nextWide.s", "nextArch.s", "nextWide.j", "nextArch.j"])
-        XCTAssertEqual(m[4].id, "allColumns.s")
-        XCTAssertEqual(m[8].id, "allColumns.j")
+        XCTAssertEqual(m.map(\.id).prefix(4), ["landscape.s", "editorial.s", "arch.s", "landscape.j"])
+        XCTAssertEqual(m[6].id, "panorama.s")      // all prayers start with the first "all" design
+        XCTAssertEqual(m[11].id, "panorama.j")
     }
 
     func testLayoutIdRoundTripsAndOldIdsFallBack() {
         for l in WidgetLayout.options(for: .medium) + WidgetLayout.options(for: .small) { XCTAssertEqual(WidgetLayout.byId(l.id), l) }
         XCTAssertEqual(WidgetLayout.byId("classic"), WidgetLayout.fallback(for: .medium))
-        XCTAssertEqual(WidgetLayout(.nextWide, jamaah: true).resolved(for: .small), WidgetLayout.fallback(for: .small))
+        XCTAssertEqual(WidgetLayout(.editorial, jamaah: true).resolved(for: .small), WidgetLayout.fallback(for: .small))
     }
 
     func testThemeLookupFallsBack() {

@@ -59,6 +59,16 @@ struct PrayerProvider: TimelineProvider {
         }
     }
 
+    /// When the picture changes: now, every start and jama'ah moment still to come today, and every 30 minutes in between (so the ring's progress moves).
+    static func timeline(day: PrayerResponse, now: Date) -> [Date] {
+        let moments = TimeLogic.moments(day).filter { $0 > now }
+        guard let last = moments.last else { return [now] }
+        var all = Set(moments + [now])
+        var t = now.addingTimeInterval(1800)
+        while t < last { all.insert(t); t = t.addingTimeInterval(1800) }
+        return all.sorted()
+    }
+
     /// One entry now plus one at each later prayer today, so "next prayer" changes by itself without new network calls.
     private func load(at now: Date) async -> [PrayerEntry] {
         func entry(_ date: Date, _ name: String?, _ day: PrayerResponse?, _ note: String?) -> PrayerEntry {
@@ -71,12 +81,8 @@ struct PrayerProvider: TimelineProvider {
                 return [entry(now, nil, nil, "No city saved. Open the app to set up your prayer times. [\(Self.diag)]")]
             }
             await Planner.reschedule(for: day)
-            let moments = TimeLogic.moments(day)
-            let tail = moments.filter { $0 > now }
-            // After the last prayer, show tomorrow's real calculated times so "next prayer" is tomorrow's Fajr, not a stale one.
-            let tomorrow = Calendar(identifier: .gregorian).date(byAdding: .day, value: 1, to: now)
-                .flatMap { LocalTimes.day(place: place, now: $0, hanafiAsr: Store.hanafiAsr) }
-            return ([now] + tail).map { entry($0, day.mosque.name, ($0 >= (moments.last ?? .distantFuture) ? tomorrow : nil) ?? day, nil) }
+            // New day's times arrive at midnight: the refresh above covers it, so nothing is shown for tomorrow in advance.
+            return Self.timeline(day: day, now: now).map { entry($0, day.mosque.name, day, nil) }
         }
         guard let slug = Store.defaultSlug else {
             return [entry(now, nil, nil, "No masjid saved. Open the app to set up your prayer times. [\(Self.diag)]")]
@@ -96,11 +102,11 @@ struct PrayerProvider: TimelineProvider {
         await Planner.reschedule(for: day)          // best effort: keeps today's alerts current
         let stale = TimeLogic.staleNote(day.freshness)
         let isToday = TimeLogic.isToday(day, now: now)
-        let tail = isToday ? TimeLogic.moments(day).filter { $0 > now } : []
+        let dates = isToday ? Self.timeline(day: day, now: now) : [now]
         // Old times get a tiny tag: "Yesterday" for yesterday's day (the server adds the new day just after midnight), a date for anything older.
         let yesterday = TimeLogic.dateString(now.addingTimeInterval(-86_400), zoneId: day.mosque.timezone)
         let dateNote: String? = isToday ? stale : (day.date == yesterday ? "Yesterday" : "Times are from \(day.date)")
-        return ([now] + tail).map { entry($0, day.mosque.name, day, dateNote) }
+        return dates.map { entry($0, day.mosque.name, day, dateNote) }
     }
 }
 
@@ -128,6 +134,7 @@ struct PrayerHomeWidget: Widget {
         .configurationDisplayName("Prayer times")
         .description("Today's prayer times for your masjid or your location. Change it in the app.")
         .supportedFamilies([.systemSmall, .systemMedium])
+        .contentMarginsDisabled()
     }
 }
 
