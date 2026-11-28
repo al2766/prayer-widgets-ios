@@ -101,9 +101,9 @@ public struct PrayerWidgetDesign: View {
     private func focusText(_ width:CGFloat,_ height:CGFloat, showCaption:Bool=true) -> some View {
         VStack(spacing:3) {
             if showCaption { label(caption,min(13,height*0.11)) }
-            label(focus.name,min(32,height*0.24),serif:true)
-            time(focus.start,min(width*0.29,height*0.36))
-            if let j=jam { chip { HStack(spacing:4) { label("Jama’ah",11); time(j,14) } } }
+            label(focus.name,min(34,height*0.24),serif:true)
+            time(focus.start,min(width*0.33,height*0.45))
+            if let j=jam { chip { HStack(spacing:5) { label("Jama’ah",12); time(j,17) } } }
         }.frame(maxWidth:.infinity,maxHeight:.infinity)
     }
     private func focusLayout(_ w:CGFloat,_ h:CGFloat) -> some View {
@@ -113,23 +113,52 @@ public struct PrayerWidgetDesign: View {
                 let d=min(w,h)-14
                 Circle().stroke(palette.accent.opacity(0.35),lineWidth:3).frame(width:d,height:d)
                 if let progress=progress { Circle().trim(from:0,to:CGFloat(max(0,min(1,progress)))).stroke(palette.ink,style:StrokeStyle(lineWidth:3,lineCap:.round)).rotationEffect(.degrees(-90)).frame(width:d,height:d) }
-                VStack(spacing:1) { icon(focus.name,d*0.13); label(caption == "Next Prayer" ? "Next" : caption,10); label(focus.name,d*0.15,serif:true); time(focus.start,d*0.19); if let j=jam { Rectangle().fill(palette.accent).frame(width:d*0.48,height:0.7); time(j,d*0.12) } }
+                VStack(spacing:1) { icon(focus.name,d*0.13); label(caption == "Next Prayer" ? "Next" : caption,10); label(focus.name,d*0.15,serif:true); time(focus.start,d*0.23); if let j=jam { Rectangle().fill(palette.accent).frame(width:d*0.5,height:0.7); time(j,d*0.13) } }
             case .arch:
-                HStack(spacing:9) { archArt.frame(width:w*0.32,height:h*0.77); Rectangle().fill(palette.accent.opacity(0.6)).frame(width:0.7,height:h*0.84); focusText(w*0.57,h*0.85) }.padding(10)
+                HStack(spacing:8) { archArt.frame(width:w*0.27,height:h*0.8); Rectangle().fill(palette.accent.opacity(0.6)).frame(width:0.7,height:h*0.84); focusText(w*0.63,h*0.85) }.padding(10)
             case .landscape:
-                VStack { Spacer(); ZStack(alignment:.bottomTrailing) { Skyline().fill(palette.accent.opacity(0.75)).frame(width:w*0.34,height:h*0.27).padding(.trailing,8); hills.frame(height:h*0.19) } }
-                VStack(spacing:5) { label(focus.name,min(30,h*0.22),serif:true); chip { HStack { label("Start",12); Spacer(minLength:4); time(focus.start,22) } }; if let j=jam { chip { HStack { label("Jama’ah",11); Spacer(minLength:4); time(j,20) } } }; Spacer(minLength:h*0.22) }.padding(13)
+                VStack { Spacer(); ZStack(alignment:.bottomTrailing) { Skyline().fill(palette.accent.opacity(0.75)).frame(width:w*0.34,height:h*0.25).padding(.trailing,8); hills.frame(height:h*0.19) } }
+                if w < 250 {
+                    VStack(spacing:2) {
+                        label(focus.name,min(26,h*0.17),serif:true)
+                        time(focus.start,min(w*0.31,h*0.32))
+                        if let j=jam { HStack(spacing:5) { label("Jama’ah",11); time(j,h*0.14) } }
+                        Spacer(minLength:h*0.16)
+                    }.padding(.horizontal,10).padding(.top,10).frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.top)
+                } else {
+                    let big = min(h*0.36, (w-52)/(jam == nil ? 3.2 : 5.9))
+                    VStack(spacing:0) {
+                        label(focus.name,min(30,h*0.2),serif:true)
+                        HStack(alignment:.bottom,spacing:jam == nil ? 0 : 20) {
+                            VStack(spacing:0) { label("Start",12); time(focus.start,big) }
+                            if let j=jam { VStack(spacing:0) { label("Jama’ah",12); time(j,big*0.78) } }
+                        }
+                        Spacer(minLength:h*0.18)
+                    }.padding(.horizontal,14).padding(.top,10).frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.top)
+                }
             case .icon:
-                VStack(spacing:4) { icon(focus.name,h*0.23); label(focus.name,h*0.17,serif:true); time(focus.start,h*0.22); if let j=jam { Rectangle().fill(palette.accent).frame(width:w*0.55,height:0.7); time(j,h*0.14).opacity(0.85) } }.padding(9)
+                VStack(spacing:2) { icon(focus.name,h*0.17); label(focus.name,h*0.15,serif:true); time(focus.start,min(w*0.33,h*0.28)); if let j=jam { Rectangle().fill(palette.accent).frame(width:w*0.55,height:0.7); time(j,h*0.15).opacity(0.85) } }.padding(.horizontal,9).padding(.vertical,12)
             case .editorial:
                 VStack { Spacer(); hills.frame(height:h*0.2) }
-                HStack { VStack(alignment:.leading,spacing:3) { HStack(spacing:7) { label(caption,13); Rectangle().fill(palette.ink.opacity(0.4)).frame(width:w*0.22,height:0.7) }; label(focus.name,28,serif:true); time(focus.start,min(42,h*0.28)); if let j=jam { chip { label("Jama’ah \(j)",13) } } }; Spacer(); VStack { icon(focus.name,32); Spacer() } }.padding(16).frame(maxHeight:.infinity,alignment:.top)
+                HStack(alignment:.top) {
+                    VStack(alignment:.leading,spacing:0) {
+                        HStack(spacing:7) { label(caption,13); Rectangle().fill(palette.ink.opacity(0.4)).frame(width:w*0.18,height:0.7) }
+                        label(focus.name,min(32,h*0.21),serif:true)
+                        time(focus.start,min(h*0.42,(w-(jam == nil ? 90 : 150))/3.1))
+                    }
+                    Spacer(minLength:4)
+                    VStack(alignment:.trailing,spacing:2) {
+                        icon(focus.name,34)
+                        Spacer(minLength:0)
+                        if let j=jam { label("Jama’ah",12); time(j,min(h*0.24,w*0.11)).padding(.bottom,h*0.12) }
+                    }
+                }.padding(.horizontal,16).padding(.top,14).padding(.bottom,8)
             default:
                 VStack { Spacer(); hills.frame(height:h*0.2) }
                 VStack(spacing:4) {
                     Text(caption).font(.system(size:11,weight:.semibold)).foregroundStyle(palette.ink).padding(.horizontal,11).padding(.vertical,3).background(palette.ink.opacity(0.14),in:Capsule())
                     HStack(spacing:7) { Rectangle().fill(palette.ink.opacity(0.45)).frame(height:0.7); label(focus.name,min(26,h*0.19),serif:true).fixedSize(); Rectangle().fill(palette.ink.opacity(0.45)).frame(height:0.7) }
-                    time(focus.start,min(w*0.29,h*0.30))
+                    time(focus.start,min(w*0.31,h*0.32))
                     if let j=jam { Text("Jama’ah \(j)").font(.system(size:11,weight:.semibold,design:.rounded)).monospacedDigit().foregroundStyle(palette.ink).padding(.horizontal,10).padding(.vertical,3).overlay(Capsule().stroke(palette.ink.opacity(0.75),lineWidth:1)) }
                 }.padding(.horizontal,10).padding(.top,10).padding(.bottom,h*0.16).frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.top)
             }
@@ -138,8 +167,8 @@ public struct PrayerWidgetDesign: View {
     private func row(_ p:PrayerDisplay, size:CGFloat, paired:Bool=true, capsule:Bool=false) -> some View {
         HStack(spacing:4) {
             label(p.name,size,serif:layout != .cityTable && layout != .compactRows).frame(maxWidth:.infinity,alignment:.leading)
-            if capsule { chip { time(p.start,size) }.frame(width:size*3.1) } else { time(p.start,size).frame(width:size*3.1) }
-            if showJamaah && paired { if capsule { chip { time(p.jamaah ?? "—",size*0.88) }.frame(width:size*3) } else { time(p.jamaah ?? "—",size*0.9).frame(width:size*3) } }
+            if capsule { chip { time(p.start,size) }.frame(width:size*3.1) } else { time(p.start,size).frame(width:size*2.8) }
+            if showJamaah && paired { if capsule { chip { time(p.jamaah ?? "—",size*0.88) }.frame(width:size*3) } else { time(p.jamaah ?? "—",size*0.9).frame(width:size*2.7) } }
         }.padding(.horizontal,layout == .compactRows ? 5:0).padding(.vertical,2).background(layout == .compactRows || (layout == .cityTable && p.id == focus.id) ? palette.accent.opacity(0.19):Color.clear,in:Capsule())
     }
     private func table(_ w:CGFloat,_ h:CGFloat) -> some View {
@@ -193,25 +222,27 @@ public struct PrayerWidgetDesign: View {
         }
     }
     private func splitRow(_ p: PrayerDisplay, _ size: CGFloat, _ rowH: CGFloat, narrow: Bool) -> some View {
-        HStack(spacing: narrow ? 2 : 4) {
-            label(p.name, size, serif: true).frame(maxWidth: .infinity, alignment: .leading)
+        HStack(spacing: narrow ? 3 : 5) {
+            label(p.name, size * 0.88, serif: true).frame(maxWidth: .infinity, alignment: .leading)
             time(p.start, size)
-            if showJamaah { time(p.jamaah ?? "—", size * (narrow ? 0.9 : 0.82)).padding(.horizontal, narrow ? 3 : 5).padding(.vertical, 2).background(palette.accent.opacity(0.24), in: Capsule()) }
+            if showJamaah { time(p.jamaah ?? "—", size * 0.8).padding(.horizontal, 4).padding(.vertical, 2).background(palette.accent.opacity(0.24), in: Capsule()) }
         }
-        .padding(.horizontal, narrow ? 5 : 8).frame(height: rowH)
+        .padding(.horizontal, narrow ? 7 : 10).frame(height: rowH)
         .background(palette.accent.opacity(0.14), in: Capsule())
     }
     private func split(_ w: CGFloat, _ h: CGFloat) -> some View {
         let narrow = w < 320
-        let size = min(15, (w - (narrow ? 60 : 70)) / (showJamaah ? (narrow ? 19 : 23) : 17))
-        let rowH = (h - 18 - 8 - 10) / 3
+        let cw = (w - 20 - 9) / 2
+        let size = showJamaah ? min(19, (cw - 20) / 8.6) : min(23, (cw - 20) / 6.4)
+        let rowH = (h - 20 - 10) / 3
         let left = Array(five.prefix(3)), right = Array(five.dropFirst(3))
-        return HStack(spacing: narrow ? 5 : 7) {
-            archArt.frame(width: w * (narrow ? 0.12 : 0.16), height: h * 0.8)
-            VStack(spacing: 5) { ForEach(left) { p in splitRow(p, size, rowH, narrow: narrow) }; Spacer(minLength: 0) }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            Rectangle().fill(palette.accent.opacity(0.6)).frame(width: 0.7, height: h * 0.75)
-            VStack(spacing: 5) { ForEach(right) { p in splitRow(p, size, rowH, narrow: narrow) }; Spacer(minLength: 0) }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        }.padding(9).padding(.vertical, 4)
+        return HStack(spacing: 9) {
+            VStack(spacing: 5) { ForEach(left) { p in splitRow(p, size, rowH, narrow: narrow) } }.frame(maxWidth: .infinity)
+            VStack(spacing: 5) {
+                ForEach(right) { p in splitRow(p, size, rowH, narrow: narrow) }
+                Image(systemName: "moon.stars.fill").font(.system(size: rowH * 0.6, weight: .light)).foregroundStyle(palette.accent).frame(maxWidth: .infinity).frame(height: rowH)
+            }.frame(maxWidth: .infinity)
+        }.padding(10)
     }
     public var body: some View {
         GeometryReader { g in
