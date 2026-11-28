@@ -82,7 +82,7 @@ struct QiblaView: View {
                     Spacer()
                     Image(systemName: "chevron.right").font(.system(size: 17, weight: .semibold)).foregroundStyle(Palette.text)
                 }
-                .padding(.horizontal, 20).padding(.top, 14)
+                .padding(.horizontal, 20).padding(.top, 12)
             }
             .buttonStyle(.plain)
 

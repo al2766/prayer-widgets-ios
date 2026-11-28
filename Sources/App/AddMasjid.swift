@@ -41,7 +41,7 @@ struct AddMasjidSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     HStack {
-                        Text("Add masjid").font(.system(size: 30, weight: .bold))
+                        Text("Add masjid").font(.system(size: 26, weight: .bold))
                         Spacer(minLength: 8)
                         Button { dismiss() } label: {
                             Image(systemName: "xmark").font(.system(size: 16, weight: .semibold)).foregroundStyle(Palette.text)
@@ -49,17 +49,13 @@ struct AddMasjidSheet: View {
                         }
                         .accessibilityLabel("Close")
                     }
-                    .padding(.top, 10)
+                    .padding(.top, 26)
 
-                    HStack(spacing: 4) {
-                        seg("Find masjid", .find)
-                        seg("My requests", .requests)
-                    }
-                    .padding(4).background(Capsule().fill(Palette.surface))
+                    PillTabs(items: [(Tab.find, "Find masjid", "magnifyingglass"), (Tab.requests, "My requests", "tray")], selection: $tab)
 
                     if tab == .find { find } else { MyRequestsList() }
                 }
-                .padding(.horizontal, 20).padding(.bottom, 30)
+                .padding(.horizontal, 22).padding(.bottom, 30)
             }
             .scrollDismissesKeyboard(.interactively)
             .background(Palette.bg.ignoresSafeArea())
@@ -78,21 +74,13 @@ struct AddMasjidSheet: View {
         .onAppear { if startManual && path.isEmpty { path.append(Route.manual) } }
     }
 
-    private func seg(_ title: String, _ t: Tab) -> some View {
-        Button { Haptics.tap(); withAnimation(.easeInOut(duration: 0.2)) { tab = t } } label: {
-            Text(title).font(.system(size: 17, weight: .semibold)).frame(maxWidth: .infinity, minHeight: 46)
-                .foregroundStyle(tab == t ? Color.white : Palette.text)
-                .background(Capsule().fill(tab == t ? Palette.tealDeep : Color.clear))
-        }
-    }
-
     @ViewBuilder private var find: some View {
         HStack(spacing: 10) {
             Image(systemName: "magnifyingglass").foregroundStyle(Palette.muted)
             TextField("Search masjids by name, city or postcode", text: $query).autocorrectionDisabled().submitLabel(.search)
             if !query.isEmpty { Button { query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Palette.muted) } }
         }
-        .font(.system(size: 16)).padding(.horizontal, 14).frame(height: 50)
+        .font(.system(size: 16)).padding(.horizontal, 14).frame(height: 52)
         .background(Capsule().fill(Color.white).overlay(Capsule().stroke(Palette.line)))
 
         HStack(spacing: 6) {
@@ -157,7 +145,7 @@ private struct RequestReceived: View {
             Spacer()
             Image(systemName: "checkmark").font(.system(size: 52, weight: .medium)).foregroundStyle(Palette.teal)
                 .frame(width: 130, height: 130).background(RoundedRectangle(cornerRadius: 38, style: .continuous).fill(Palette.tealSoft))
-            Text("Request Received").font(.system(size: 34, weight: .bold)).padding(.top, 10)
+            Text("Request Received").font(.system(size: 30, weight: .bold)).padding(.top, 10)
             Text("We'll work on adding this masjid's prayer times to the app.")
                 .font(.system(size: 19)).foregroundStyle(Palette.muted).multilineTextAlignment(.center).padding(.horizontal, 30)
             Spacer()

@@ -8,12 +8,8 @@ struct WidgetTab: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 14) {
-                HStack(spacing: 4) {
-                    seg("Customise", "slider.horizontal.3", .customise)
-                    seg("How to", "book", .how)
-                }
-                .padding(4).background(Capsule().fill(Palette.surface))
-                .padding(.horizontal, 20).padding(.top, 10)
+                PillTabs(items: [(Pane.customise, "Customise", "slider.horizontal.3"), (Pane.how, "How to", "book")], selection: $pane)
+                    .padding(.horizontal, 20).padding(.top, 12)
 
                 switch pane {
                 case .customise: CustomisePane()
@@ -25,14 +21,6 @@ struct WidgetTab: View {
         }
     }
 
-    private func seg(_ title: String, _ icon: String, _ p: Pane) -> some View {
-        Button { Haptics.tap(); withAnimation(.easeInOut(duration: 0.2)) { pane = p } } label: {
-            Label(title, systemImage: icon).font(.system(size: 19, weight: .semibold))
-                .frame(maxWidth: .infinity, minHeight: 54)
-                .foregroundStyle(pane == p ? Color.white : Palette.text)
-                .background(Capsule().fill(pane == p ? Palette.tealDeep : Color.clear))
-        }
-    }
 }
 
 // MARK: - Customise

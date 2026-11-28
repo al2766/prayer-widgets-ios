@@ -1,5 +1,5 @@
 // Supplied presentation library (ChatGPT, from Mohammed's design references). Local changes: split a slow-to-compile expression in the column layouts,
-// added a caption parameter, matched the centred layout to the reference, top-aligned the split layout and let the timeline hills reach the edges.
+// matched the centred layout to the reference, top-aligned the split layout and let the timeline hills reach the edges.
 import SwiftUI
 
 // Presentation only. Supply verified prayer times from the existing timeline entry.
@@ -69,10 +69,9 @@ public struct PrayerWidgetDesign: View {
     public var city: String
     public var sunrise: String?
     public var progress: Double?
-    public var caption: String
     public var palette: PrayerPalette
-    public init(layout: PrayerLayout, prayers: [PrayerDisplay], focus: PrayerDisplay, showJamaah: Bool = true, city: String = "", sunrise: String? = nil, progress: Double? = nil, caption: String = "Next Prayer", palette: PrayerPalette = .init()) {
-        self.layout=layout; self.prayers=prayers; self.focus=focus; self.showJamaah=showJamaah; self.city=city; self.sunrise=sunrise; self.progress=progress; self.caption=caption; self.palette=palette
+    public init(layout: PrayerLayout, prayers: [PrayerDisplay], focus: PrayerDisplay, showJamaah: Bool = true, city: String = "", sunrise: String? = nil, progress: Double? = nil, palette: PrayerPalette = .init()) {
+        self.layout=layout; self.prayers=prayers; self.focus=focus; self.showJamaah=showJamaah; self.city=city; self.sunrise=sunrise; self.progress=progress; self.palette=palette
     }
     private var jam: String? { showJamaah ? focus.jamaah : nil }
     private var five: [PrayerDisplay] { Array(prayers.filter { $0.name.lowercased() != "sunrise" }.prefix(5)) }
@@ -98,11 +97,10 @@ public struct PrayerWidgetDesign: View {
             }.clipShape(PaintedArch())
         }.accessibilityHidden(true)
     }
-    private func focusText(_ width:CGFloat,_ height:CGFloat, showCaption:Bool=true) -> some View {
+    private func focusText(_ width:CGFloat,_ height:CGFloat) -> some View {
         VStack(spacing:3) {
-            if showCaption { label(caption,min(13,height*0.11)) }
-            label(focus.name,min(34,height*0.24),serif:true)
-            time(focus.start,min(width*0.33,height*0.45))
+            label(focus.name,min(38,height*0.27),serif:true)
+            time(focus.start,min(width*0.34,height*0.5))
             if let j=jam { chip { HStack(spacing:5) { label("Jama’ah",12); time(j,17) } } }
         }.frame(maxWidth:.infinity,maxHeight:.infinity)
     }
@@ -113,7 +111,7 @@ public struct PrayerWidgetDesign: View {
                 let d=min(w,h)-14
                 Circle().stroke(palette.accent.opacity(0.35),lineWidth:3).frame(width:d,height:d)
                 if let progress=progress { Circle().trim(from:0,to:CGFloat(max(0,min(1,progress)))).stroke(palette.ink,style:StrokeStyle(lineWidth:3,lineCap:.round)).rotationEffect(.degrees(-90)).frame(width:d,height:d) }
-                VStack(spacing:1) { icon(focus.name,d*0.13); label(caption == "Next Prayer" ? "Next" : caption,10); label(focus.name,d*0.15,serif:true); time(focus.start,d*0.23); if let j=jam { Rectangle().fill(palette.accent).frame(width:d*0.5,height:0.7); time(j,d*0.13) } }
+                VStack(spacing:2) { icon(focus.name,d*0.15); label(focus.name,d*0.17,serif:true); time(focus.start,d*0.26); if let j=jam { Rectangle().fill(palette.accent).frame(width:d*0.5,height:0.7); time(j,d*0.13) } }
             case .arch:
                 HStack(spacing:8) { archArt.frame(width:w*0.27,height:h*0.8); Rectangle().fill(palette.accent.opacity(0.6)).frame(width:0.7,height:h*0.84); focusText(w*0.63,h*0.85) }.padding(10)
             case .landscape:
@@ -130,7 +128,7 @@ public struct PrayerWidgetDesign: View {
                     VStack(spacing:0) {
                         label(focus.name,min(30,h*0.2),serif:true)
                         HStack(alignment:.bottom,spacing:jam == nil ? 0 : 20) {
-                            VStack(spacing:0) { label("Start",12); time(focus.start,big) }
+                            VStack(spacing:0) { if jam != nil { label("Start",12) }; time(focus.start,big) }
                             if let j=jam { VStack(spacing:0) { label("Jama’ah",12); time(j,big*0.78) } }
                         }
                         Spacer(minLength:h*0.18)
@@ -142,9 +140,8 @@ public struct PrayerWidgetDesign: View {
                 VStack { Spacer(); hills.frame(height:h*0.2) }
                 HStack(alignment:.top) {
                     VStack(alignment:.leading,spacing:0) {
-                        HStack(spacing:7) { label(caption,13); Rectangle().fill(palette.ink.opacity(0.4)).frame(width:w*0.18,height:0.7) }
-                        label(focus.name,min(32,h*0.21),serif:true)
-                        time(focus.start,min(h*0.42,(w-(jam == nil ? 90 : 150))/3.1))
+                        label(focus.name,min(36,h*0.24),serif:true)
+                        time(focus.start,min(h*0.43,(w-(jam == nil ? 90 : 150))/3.0))
                     }
                     Spacer(minLength:4)
                     VStack(alignment:.trailing,spacing:2) {
@@ -156,11 +153,10 @@ public struct PrayerWidgetDesign: View {
             default:
                 VStack { Spacer(); hills.frame(height:h*0.2) }
                 VStack(spacing:4) {
-                    Text(caption).font(.system(size:11,weight:.semibold)).foregroundStyle(palette.ink).padding(.horizontal,11).padding(.vertical,3).background(palette.ink.opacity(0.14),in:Capsule())
-                    HStack(spacing:7) { Rectangle().fill(palette.ink.opacity(0.45)).frame(height:0.7); label(focus.name,min(26,h*0.19),serif:true).fixedSize(); Rectangle().fill(palette.ink.opacity(0.45)).frame(height:0.7) }
-                    time(focus.start,min(w*0.31,h*0.32))
+                    HStack(spacing:7) { Rectangle().fill(palette.ink.opacity(0.45)).frame(height:0.7); label(focus.name,min(30,h*0.22),serif:true).fixedSize(); Rectangle().fill(palette.ink.opacity(0.45)).frame(height:0.7) }
+                    time(focus.start,min(w*0.34,h*0.38))
                     if let j=jam { Text("Jama’ah \(j)").font(.system(size:11,weight:.semibold,design:.rounded)).monospacedDigit().foregroundStyle(palette.ink).padding(.horizontal,10).padding(.vertical,3).overlay(Capsule().stroke(palette.ink.opacity(0.75),lineWidth:1)) }
-                }.padding(.horizontal,10).padding(.top,10).padding(.bottom,h*0.16).frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.top)
+                }.padding(.horizontal,10).padding(.top,h*0.12).padding(.bottom,h*0.16).frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.top)
             }
         }
     }

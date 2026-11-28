@@ -192,7 +192,7 @@ struct NotificationsSheet: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Text("Notifications").font(.system(size: 24, weight: .bold))
+                Text("Notifications").font(.system(size: 26, weight: .bold))
                 Spacer()
                 Button { dismiss() } label: { Image(systemName: "xmark").font(.system(size: 17)).foregroundStyle(Palette.text).frame(width: 40, height: 40) }
                     .accessibilityLabel("Close")

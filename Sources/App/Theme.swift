@@ -33,7 +33,7 @@ struct TealButtonStyle: ButtonStyle {
     var enabled = true
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 17, weight: .semibold))
+            .font(.system(size: 17, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
             .foregroundStyle(.white)
             .frame(maxWidth: .infinity, minHeight: 54)
             .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Palette.teal.opacity(enabled ? (configuration.isPressed ? 0.85 : 1) : 0.35)))
@@ -46,7 +46,7 @@ struct TealButtonStyle: ButtonStyle {
 struct SoftButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 17, weight: .semibold))
+            .font(.system(size: 17, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
             .foregroundStyle(Palette.teal)
             .frame(maxWidth: .infinity, minHeight: 54)
             .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Palette.surface))
@@ -140,4 +140,25 @@ extension UINavigationController: UIGestureRecognizerDelegate {
         interactivePopGestureRecognizer?.delegate = self
     }
     public func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool { viewControllers.count > 1 }
+}
+
+/// The one capsule tab bar used at the top of pages and sheets (Widget tab, Add masjid, Jummah). Same size and font everywhere.
+struct PillTabs<T: Hashable>: View {
+    let items: [(id: T, title: String, icon: String)]
+    @Binding var selection: T
+
+    var body: some View {
+        HStack(spacing: 4) {
+            ForEach(items, id: \.id) { item in
+                let on = item.id == selection
+                Button { Haptics.tap(); withAnimation(.easeInOut(duration: 0.2)) { selection = item.id } } label: {
+                    Label(item.title, systemImage: item.icon).font(.system(size: 19, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.75)
+                        .frame(maxWidth: .infinity, minHeight: 54)
+                        .foregroundStyle(on ? Color.white : Palette.text)
+                        .background(Capsule().fill(on ? Palette.tealDeep : Color.clear))
+                }
+            }
+        }
+        .padding(4).background(Capsule().fill(Palette.surface))
+    }
 }

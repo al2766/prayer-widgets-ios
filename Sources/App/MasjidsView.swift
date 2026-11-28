@@ -88,27 +88,27 @@ struct MasjidsView: View {
     // MARK: Top bar
 
     private var topBar: some View {
-        HStack(spacing: 10) {
-            Text("Masjids").font(.system(size: 30, weight: .bold)).foregroundStyle(Palette.tealDeep)
-            Spacer(minLength: 4)
+        HStack(spacing: 4) {
             Button { Haptics.tap(); showJummah = true } label: {
-                HStack(spacing: 5) {
-                    DomeGlyph(size: 18)
-                    Text("Jummah").font(.system(size: 15, weight: .medium))
+                HStack(spacing: 8) {
+                    DomeGlyph(size: 22)
+                    Text("Jummah")
                 }
-                .foregroundStyle(Palette.teal).padding(.horizontal, 13).frame(height: 46)
-                .background(Capsule().fill(Palette.tealSoft))
+                .font(.system(size: 19, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.75)
+                .foregroundStyle(Palette.text).frame(maxWidth: .infinity, minHeight: 54)
             }
             Button { Haptics.tap(); showAdd = true } label: {
-                HStack(spacing: 5) {
-                    Image(systemName: "plus").font(.system(size: 15, weight: .semibold))
-                    Text("Add masjid").font(.system(size: 15, weight: .medium))
+                HStack(spacing: 8) {
+                    Image(systemName: "plus").font(.system(size: 17, weight: .semibold))
+                    Text("Add masjid")
                 }
-                .foregroundStyle(.white).padding(.horizontal, 13).frame(height: 46)
-                .background(Capsule().fill(Palette.teal))
+                .font(.system(size: 19, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.75)
+                .foregroundStyle(.white).frame(maxWidth: .infinity, minHeight: 54)
+                .background(Capsule().fill(Palette.tealDeep))
             }
         }
-        .padding(.horizontal, 20).padding(.top, 10).padding(.bottom, 8)
+        .padding(4).background(Capsule().fill(Palette.surface))
+        .padding(.horizontal, 20).padding(.top, 12).padding(.bottom, 8)
     }
 
     // MARK: Rows
@@ -221,7 +221,7 @@ struct MapsSheet: View {
                 Image(systemName: "location").font(.system(size: 22)).foregroundStyle(Palette.coral)
                     .frame(width: 54, height: 54).background(Circle().fill(Palette.coralSoft))
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Open in Maps").font(.system(size: 24, weight: .bold))
+                    Text("Open in Maps").font(.system(size: 26, weight: .bold))
                     Text("Get directions to \(mosque.name)").font(.system(size: 16)).foregroundStyle(Palette.muted).lineLimit(2)
                 }
                 Spacer(minLength: 0)

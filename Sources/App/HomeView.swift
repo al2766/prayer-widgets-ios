@@ -97,7 +97,6 @@ struct NextPrayerCard: View {
                 .fill(LinearGradient(colors: [Palette.tealMid, Palette.tealDeep], startPoint: .topLeading, endPoint: .bottomTrailing))
             SunriseArt().frame(width: 200, height: 78).offset(y: 6)
             VStack(alignment: .leading, spacing: 8) {
-                Text("Next Prayer").font(.system(size: 19, weight: .regular)).foregroundStyle(.white.opacity(0.9))
                 HStack(alignment: .top, spacing: 14) {
                     VStack(alignment: .leading, spacing: 6) {
                         Text(next.row.prayer.title).font(.system(size: 44, weight: .bold)).lineLimit(1).minimumScaleFactor(0.6)
@@ -112,7 +111,7 @@ struct NextPrayerCard: View {
                 }
                 .foregroundStyle(.white)
             }
-            .padding(.horizontal, 24).padding(.top, 16).padding(.bottom, 22).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .padding(.horizontal, 24).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         }
         .frame(height: 190)
         .clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous))

@@ -50,7 +50,7 @@ struct JummahView: View {
     var body: some View {
         VStack(spacing: 14) {
             HStack {
-                Text("Jummah").font(.system(size: 30, weight: .bold)).foregroundStyle(Palette.tealDeep)
+                Text("Jummah").font(.system(size: 26, weight: .bold))
                 Spacer()
                 filterMenu
                 Button { dismiss() } label: {
@@ -59,13 +59,10 @@ struct JummahView: View {
                 }
                 .accessibilityLabel("Close")
             }
-            .padding(.horizontal, 20).padding(.top, 22)
+            .padding(.horizontal, 22).padding(.top, 26)
 
-            HStack(spacing: 4) {
-                seg("List", "list.bullet", .list)
-                seg("Map", "map", .map)
-            }
-            .padding(4).background(Capsule().fill(Palette.surface)).padding(.horizontal, 20)
+            PillTabs(items: [(Mode.list, "List", "list.bullet"), (Mode.map, "Map", "map")], selection: $mode)
+                .padding(.horizontal, 22)
 
             if mode == .list { list } else { map }
         }
@@ -78,14 +75,6 @@ struct JummahView: View {
 
     @MainActor private func loadAll() async {
         for m in app.mosques where app.days[m.slug] == nil { Task { await app.loadDay(m.slug) } }
-    }
-
-    private func seg(_ title: String, _ icon: String, _ m: Mode) -> some View {
-        Button { Haptics.tap(); withAnimation(.easeInOut(duration: 0.2)) { mode = m } } label: {
-            Label(title, systemImage: icon).font(.system(size: 17, weight: .semibold)).frame(maxWidth: .infinity, minHeight: 46)
-                .foregroundStyle(mode == m ? Color.white : Palette.text)
-                .background(Capsule().fill(mode == m ? Palette.tealDeep : Color.clear))
-        }
     }
 
     private var filterMenu: some View {
@@ -124,7 +113,7 @@ struct JummahView: View {
                         .foregroundStyle(Palette.muted).frame(maxWidth: .infinity).padding(.top, 40)
                 }
             }
-            .padding(.horizontal, 20).padding(.bottom, 24)
+            .padding(.horizontal, 22).padding(.bottom, 24)
         }
     }
 

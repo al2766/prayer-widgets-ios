@@ -61,7 +61,7 @@ struct WidgetContent: View {
         let jam = layout.jamaah && rows.contains { $0.jamaah != nil }
         let schedule = TimeLogic.schedule(day, jamaah: jam)
         let next = schedule.first { $0.at > now }
-        // After the last prayer the widget keeps showing it, labelled "Last Prayer", until a fetch brings the new day.
+        // After the last prayer the widget keeps showing it, with no label, until a fetch brings the new day.
         let focusRow = next?.row ?? rows.last
         let focus = focusRow.map { PrayerDisplay($0.prayer.title, start($0), $0.jamaah) } ?? PrayerDisplay("–", "–")
         var progress: Double?
@@ -71,7 +71,7 @@ struct WidgetContent: View {
         return PrayerWidgetDesign(layout: PrayerLayout(rawValue: layout.design.rawValue) ?? .centered,
                                   prayers: displays, focus: focus, showJamaah: jam,
                                   city: day.mosque.name, sunrise: day.beginning.sunrise, progress: progress,
-                                  caption: next == nil ? "Last Prayer" : "Next Prayer", palette: palette)
+                                  palette: palette)
             .overlay(alignment: .bottomTrailing) {
                 if let note { Text(note).font(.system(size: 9)).foregroundStyle(Color(hex: theme.accent)).lineLimit(1).padding(.horizontal, 8).padding(.bottom, 3) }
             }
