@@ -52,18 +52,26 @@ public enum TimeLogic {
         return cal.date(from: DateComponents(year: y, month: mo, day: da, hour: h, minute: m))
     }
 
+    /// The time to use for a row: the jama'ah time (or start when none is published), or the start time only.
+    public static func time(_ row: Row, jamaah: Bool) -> String? { jamaah ? row.main : row.begins }
+
     /// Every prayer (not sunrise) with its moment today, in time order.
-    public static func schedule(_ r: PrayerResponse) -> [(row: Row, at: Date)] {
+    public static func schedule(_ r: PrayerResponse, jamaah: Bool = true) -> [(row: Row, at: Date)] {
         guard let zone = TimeZone(identifier: r.mosque.timezone) else { return [] }
         return rows(r).compactMap { row in
-            guard row.prayer != .sunrise, let t = row.main, let at = instant(t, on: r.date, zone: zone) else { return nil }
+            guard row.prayer != .sunrise, let t = time(row, jamaah: jamaah), let at = instant(t, on: r.date, zone: zone) else { return nil }
             return (row, at)
         }.sorted { $0.at < $1.at }
     }
 
     /// The next prayer strictly after `now`, or nil when today's are all done.
-    public static func next(_ r: PrayerResponse, after now: Date) -> (row: Row, at: Date)? {
-        schedule(r).first { $0.at > now }
+    public static func next(_ r: PrayerResponse, after now: Date, jamaah: Bool = true) -> (row: Row, at: Date)? {
+        schedule(r, jamaah: jamaah).first { $0.at > now }
+    }
+
+    /// Every start and jama'ah moment today, so a widget can change at each one.
+    public static func moments(_ r: PrayerResponse) -> [Date] {
+        Array(Set(schedule(r, jamaah: false).map(\.at) + schedule(r, jamaah: true).map(\.at))).sorted()
     }
 
     /// How old the data is, in plain words, only when it is not fresh.

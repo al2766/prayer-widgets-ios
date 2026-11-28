@@ -16,10 +16,22 @@ extension Prayer {
         default: return title
         }
     }
+    /// The picture that goes with each prayer in the icon designs.
+    var symbol: String {
+        switch self {
+        case .fajr: return "moon.stars"
+        case .sunrise: return "sunrise"
+        case .dhuhr: return "sun.max"
+        case .asr: return "cloud.sun"
+        case .maghrib: return "sunset"
+        case .isha: return "moon.stars.fill"
+        }
+    }
 }
 
 /// The widget picture. The home-screen widget and the in-app preview both draw this, so they always match.
 /// It draws no background: the widget gives it one with containerBackground, the app preview draws its own.
+/// Few borders on purpose: separation comes from size, weight and colour.
 struct WidgetContent: View {
     let day: PrayerResponse?
     let mosqueName: String?
@@ -32,7 +44,6 @@ struct WidgetContent: View {
     private var text: Color { Color(hex: theme.text) }
     private var secondary: Color { Color(hex: theme.secondary) }
     private var accent: Color { Color(hex: theme.accent) }
-    private var small: Bool { size == .small }
 
     var body: some View {
         Group {
@@ -40,8 +51,6 @@ struct WidgetContent: View {
         }
         .foregroundStyle(text)
     }
-
-    // MARK: Pieces
 
     private var empty: some View {
         VStack(spacing: 4) {
@@ -51,204 +60,235 @@ struct WidgetContent: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
+    // MARK: Data
+
     private func prayers(_ day: PrayerResponse) -> [Row] { TimeLogic.rows(day).filter { $0.prayer != .sunrise } }
+    /// Jama'ah is only shown when the chosen layout asks for it and this timetable has it (calculated local times do not).
+    private func showsJamaah(_ day: PrayerResponse) -> Bool { layout.jamaah && TimeLogic.rows(day).contains { $0.jamaah != nil } }
 
-    private func header(_ day: PrayerResponse, big: Bool = false) -> some View {
-        Text(day.mosque.name)
-            .font(.system(size: big ? 17 : (small ? 11 : 12), weight: big ? .bold : .semibold))
-            .foregroundStyle(big ? text : secondary)
-            .lineLimit(1).minimumScaleFactor(0.6)
+    /// The prayer to feature. After Isha it is the first prayer of the next day.
+    private struct Focus { let row: Row; let tomorrow: Bool }
+    private func focus(_ day: PrayerResponse, jam: Bool) -> Focus? {
+        if let n = TimeLogic.next(day, after: now, jamaah: jam) { return Focus(row: n.row, tomorrow: false) }
+        return prayers(day).first.map { Focus(row: $0, tomorrow: true) }
+    }
+    private func nextPrayer(_ day: PrayerResponse, jam: Bool) -> Prayer? { TimeLogic.next(day, after: now, jamaah: jam)?.row.prayer }
+
+    private func start(_ r: Row) -> String { r.begins ?? r.main ?? "–" }
+
+    // MARK: Pieces
+
+    private func serif(_ s: String, _ pt: CGFloat) -> some View {
+        Text(s).font(.system(size: pt, weight: .semibold, design: .serif)).italic().lineLimit(1).minimumScaleFactor(0.7)
+    }
+    private func big(_ s: String, _ pt: CGFloat, color: Color? = nil) -> some View {
+        Text(s).font(.system(size: pt, weight: .bold, design: .rounded)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
+            .foregroundStyle(color ?? text)
+    }
+    private func label(_ f: Focus) -> some View {
+        Text(f.tomorrow ? "Tomorrow" : "Next Prayer").font(.system(size: 12, weight: .medium)).foregroundStyle(secondary)
+    }
+    /// "Jamah 06:45" in a thin outlined capsule.
+    private func jamahPill(_ r: Row, pt: CGFloat = 13) -> some View {
+        Text("Jamah \(r.jamaah ?? "–")").font(.system(size: pt, weight: .semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+            .padding(.horizontal, 12).padding(.vertical, 3)
+            .overlay(Capsule().stroke(text.opacity(0.7), lineWidth: 1))
+    }
+    /// The jama'ah time in a quiet filled capsule, for the narrow columns.
+    private func jamahChip(_ r: Row, pt: CGFloat = 11) -> some View {
+        Text(r.jamaah ?? "–").font(.system(size: pt, weight: .medium)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+            .foregroundStyle(secondary)
+            .padding(.horizontal, 8).padding(.vertical, 2)
+            .background(Capsule().fill(text.opacity(0.10)))
+    }
+    private var noteOverlay: some View {
+        Group { if let note { Text(note).font(.system(size: 9)).foregroundStyle(accent).lineLimit(1) } }
     }
 
-    private func noteView() -> some View {
-        Group {
-            if let note { Text(note).font(.system(size: 10)).foregroundStyle(accent).lineLimit(1).minimumScaleFactor(0.7) }
-        }
-    }
-
-    private func pill(_ on: Bool) -> some View {
-        Capsule().fill(on ? Color(hex: theme.highlightBg) : Color.clear)
-    }
-    private func ink(_ on: Bool) -> Color { on ? Color(hex: theme.highlightText) : text }
-
-    // MARK: Layouts
+    // MARK: Designs
 
     @ViewBuilder private func drawn(_ day: PrayerResponse) -> some View {
-        let next = TimeLogic.next(day, after: now)
-        switch layout {
-        case .classic: classic(day, next: next)
-        case .nextFocus: if let n = next { nextFocus(day, n) } else { classic(day, next: nil) }
-        case .horizontal: horizontal(day, next: next)
-        case .compact: compact(day, next: next)
-        case .split: if let n = next { split(day, n) } else { classic(day, next: nil) }
+        let jam = showsJamaah(day)
+        let content = Group {
+            switch layout.design {
+            case .nextPill: if let f = focus(day, jam: jam) { nextPill(f, jam) }
+            case .nextRing: if let f = focus(day, jam: jam) { nextRing(f, jam) }
+            case .nextTile: if let f = focus(day, jam: jam) { nextTile(f, jam) }
+            case .nextWide: if let f = focus(day, jam: jam) { nextWide(f, jam) }
+            case .nextArch: if let f = focus(day, jam: jam) { nextArch(f, jam) }
+            case .allColumns: allColumns(day, jam)
+            case .allArch: allArch(day, jam)
+            case .allTimeline: allTimeline(day, jam)
+            case .allTiles: allTiles(day, jam)
+            }
+        }
+        content
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .overlay(alignment: .bottomTrailing) { noteOverlay }
+    }
+
+    // Small: label on a soft pill, name, big time, optional jama'ah outline.
+    private func nextPill(_ f: Focus, _ jam: Bool) -> some View {
+        VStack(spacing: 5) {
+            Text(f.tomorrow ? "Tomorrow" : "Next Prayer").font(.system(size: 12, weight: .semibold))
+                .padding(.horizontal, 12).padding(.vertical, 3).background(Capsule().fill(text.opacity(0.14)))
+            serif(f.row.prayer.title, 22)
+            big(start(f.row), 42)
+            if jam { jamahPill(f.row, pt: 12) }
         }
     }
 
-    /// Name on the left, start time and jama'ah time side by side. The medium widget adds column headings and the dome picture.
-    private func classic(_ day: PrayerResponse, next: (row: Row, at: Date)?) -> some View {
-        let w: CGFloat = small ? 36 : 52
-        let jam = TimeLogic.rows(day).contains { $0.jamaah != nil }     // locally calculated times have no jama'ah
-        let table = VStack(alignment: .leading, spacing: small ? 3 : 4) {
-            header(day, big: !small)
-            if !small {
-                HStack(spacing: 8) {
-                    Text("Prayer")
-                    Spacer(minLength: 2)
-                    Text("Start").frame(width: w, alignment: .trailing)
-                    if jam { Text("Jama'ah").frame(width: w + 6, alignment: .trailing) }
+    // Small: a ring around icon, name, time and jama'ah.
+    private func nextRing(_ f: Focus, _ jam: Bool) -> some View {
+        ZStack {
+            Circle().trim(from: 0.03, to: 0.97).stroke(text.opacity(0.85), style: StrokeStyle(lineWidth: 2.5, lineCap: .round)).rotationEffect(.degrees(-90))
+            VStack(spacing: 1) {
+                Image(systemName: f.row.prayer.symbol).font(.system(size: 15))
+                Text(f.tomorrow ? "Tomorrow" : "Next Prayer").font(.system(size: 10, weight: .medium)).foregroundStyle(secondary)
+                serif(f.row.prayer.title, 16)
+                big(start(f.row), 30)
+                if jam {
+                    Rectangle().fill(text.opacity(0.45)).frame(width: 64, height: 1).padding(.vertical, 1)
+                    Text("Jamah \(f.row.jamaah ?? "–")").font(.system(size: 11, weight: .medium)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
                 }
-                .font(.system(size: 10, weight: .medium)).foregroundStyle(secondary).padding(.horizontal, 6)
             }
-            ForEach(prayers(day), id: \.prayer) { row in
-                let on = row.prayer == next?.row.prayer
-                HStack(spacing: small ? 4 : 8) {
-                    Text(row.prayer.title)
-                    Spacer(minLength: 2)
-                    Text(row.begins ?? "–").frame(width: w, alignment: .trailing)
-                    if jam { Text(row.jamaah ?? "–").frame(width: small ? w : w + 6, alignment: .trailing) }
-                }
-                .font(.system(size: small ? 11 : 13, weight: on ? .bold : .semibold)).monospacedDigit()
-                .lineLimit(1).minimumScaleFactor(0.8)
-                .foregroundStyle(ink(on))
-                .padding(.horizontal, 6).padding(.vertical, 1.5)
-                .background(pill(on))
-            }
-            noteView()
+            .padding(.horizontal, 12)
         }
-        return HStack(alignment: .bottom, spacing: 4) {
-            table.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            if !small { ArchArt(ink: text, glow: accent).frame(width: 84).frame(maxHeight: .infinity) }
+        .padding(2)
+        .aspectRatio(1, contentMode: .fit)
+    }
+
+    // Small: the icon for the prayer, then name and time; jama'ah under a thin line.
+    private func nextTile(_ f: Focus, _ jam: Bool) -> some View {
+        VStack(spacing: 3) {
+            Image(systemName: f.row.prayer.symbol).font(.system(size: 28, weight: .light))
+            serif(f.row.prayer.title, 20)
+            big(start(f.row), 38)
+            if jam {
+                Rectangle().fill(text.opacity(0.4)).frame(width: 74, height: 1)
+                Text(f.row.jamaah ?? "–").font(.system(size: 17, weight: .medium)).monospacedDigit().foregroundStyle(secondary)
+            }
         }
     }
 
-    private func nextFocus(_ day: PrayerResponse, _ n: (row: Row, at: Date)) -> some View {
-        ZStack(alignment: .bottomTrailing) {
-            if small { DomeArt(ink: text, glow: accent).frame(width: 92, height: 66).offset(x: 14, y: 14) }
-            if small { nextSmall(n) } else { nextMedium(day, n) }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-    }
-
-    /// Small square, as in the mockup: prayer name, big time, countdown.
-    private func nextSmall(_ n: (row: Row, at: Date)) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(n.row.prayer.title).font(.system(size: 24, weight: .bold)).lineLimit(1).minimumScaleFactor(0.7)
-            Text(n.row.main ?? "").font(.system(size: 42, weight: .bold, design: .rounded)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
-            (Text("in ") + Text(n.at, style: .relative)).font(.system(size: 14, weight: .semibold)).foregroundStyle(accent).lineLimit(1).minimumScaleFactor(0.7)
-            Spacer(minLength: 0)
-            noteView()
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-    }
-
-    private func nextMedium(_ day: PrayerResponse, _ n: (row: Row, at: Date)) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            header(day)
-            Spacer(minLength: 0)
-            Text("Next prayer").font(.system(size: 10, weight: .medium)).foregroundStyle(secondary)
-            HStack(alignment: .firstTextBaseline) {
-                Text(n.row.prayer.title).font(.system(size: 20, weight: .bold)).lineLimit(1).minimumScaleFactor(0.7)
-                Spacer(minLength: 4)
-                Text(n.row.main ?? "").font(.system(size: 34, weight: .bold, design: .rounded)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
+    // Medium: label, name and big time on the left, the icon top right.
+    private func nextWide(_ f: Focus, _ jam: Bool) -> some View {
+        HStack(alignment: .top) {
+            VStack(alignment: .leading, spacing: 0) {
+                label(f)
+                serif(f.row.prayer.title, 28)
+                big(start(f.row), 52)
+                if jam { jamahPill(f.row).padding(.top, 3) }
             }
-            (Text("in ") + Text(n.at, style: .relative)).font(.system(size: 12)).foregroundStyle(accent).lineLimit(1)
             Spacer(minLength: 4)
-            HStack(spacing: 4) {
-                ForEach(prayers(day), id: \.prayer) { row in
-                    let on = row.prayer == n.row.prayer
-                    VStack(spacing: 1) {
-                        Text(row.prayer.short).font(.system(size: 10, weight: .medium))
-                        Text(row.main ?? "–").font(.system(size: 12, weight: .semibold)).monospacedDigit()
-                    }
-                    .lineLimit(1).minimumScaleFactor(0.7)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 3)
-                    .background(RoundedRectangle(cornerRadius: 8).fill(on ? Color(hex: theme.highlightBg) : Color.clear))
-                    .foregroundStyle(on ? Color(hex: theme.highlightText) : text)
-                }
-            }
-            noteView()
+            Image(systemName: f.row.prayer.symbol).font(.system(size: 30, weight: .light)).padding(.top, 2)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
-    private func horizontal(_ day: PrayerResponse, next: (row: Row, at: Date)?) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            header(day)
-            Spacer(minLength: 0)
-            HStack(spacing: 4) {
-                ForEach(prayers(day), id: \.prayer) { row in
-                    let on = row.prayer == next?.row.prayer
+    // Medium: the mosque arch on the left, a thin divider, the next prayer on the right.
+    private func nextArch(_ f: Focus, _ jam: Bool) -> some View {
+        HStack(spacing: 14) {
+            ArchArt(ink: text, glow: accent).frame(width: 82).frame(maxHeight: .infinity)
+            Rectangle().fill(text.opacity(0.25)).frame(width: 1).padding(.vertical, 6)
+            VStack(alignment: .leading, spacing: 0) {
+                label(f)
+                serif(f.row.prayer.title, 28)
+                big(start(f.row), 50)
+                if jam { jamahPill(f.row).padding(.top, 3) }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    // Medium: five columns split by thin lines, a small moon on top.
+    private func allColumns(_ day: PrayerResponse, _ jam: Bool) -> some View {
+        let rows = prayers(day), next = nextPrayer(day, jam: jam)
+        return VStack(spacing: 8) {
+            Image(systemName: "moon.stars.fill").font(.system(size: 14)).foregroundStyle(secondary)
+            HStack(spacing: 0) {
+                ForEach(Array(rows.enumerated()), id: \.element.prayer) { i, r in
                     VStack(spacing: 4) {
-                        Text(row.prayer.short).font(.system(size: 12, weight: .bold))
-                        Text(row.begins ?? "–").font(.system(size: 13, weight: .semibold)).monospacedDigit()
-                        if TimeLogic.rows(day).contains(where: { $0.jamaah != nil }) {
-                            Text(row.jamaah ?? "–").font(.system(size: 13)).monospacedDigit().foregroundStyle(on ? Color(hex: theme.highlightText) : secondary)
-                        }
+                        serif(r.prayer.title, 14)
+                        big(start(r), 21, color: r.prayer == next ? accent : nil)
+                        if jam { jamahChip(r) }
                     }
-                    .lineLimit(1).minimumScaleFactor(0.7)
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 8)
-                    .background(RoundedRectangle(cornerRadius: 10).fill(on ? Color(hex: theme.highlightBg) : Color.clear))
-                    .foregroundStyle(on ? Color(hex: theme.highlightText) : text)
+                    if i < rows.count - 1 { Rectangle().fill(text.opacity(0.22)).frame(width: 1, height: jam ? 50 : 36) }
                 }
             }
-            Spacer(minLength: 0)
-            noteView()
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
-    /// Small square: one time per prayer (jama'ah when published).
-    private func compact(_ day: PrayerResponse, next: (row: Row, at: Date)?) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
-            header(day)
-            ForEach(prayers(day), id: \.prayer) { row in
-                let on = row.prayer == next?.row.prayer
-                HStack {
-                    Text(row.prayer.short)
-                    Spacer(minLength: 2)
-                    Text(row.main ?? "–").monospacedDigit()
-                }
-                .font(.system(size: 13, weight: on ? .bold : .regular))
-                .lineLimit(1).minimumScaleFactor(0.8)
-                .foregroundStyle(ink(on))
-                .padding(.horizontal, 6).padding(.vertical, 2)
-                .background(pill(on))
-            }
-            noteView()
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-    }
-
-    private func split(_ day: PrayerResponse, _ n: (row: Row, at: Date)) -> some View {
-        HStack(alignment: .top, spacing: 14) {
-            VStack(alignment: .leading, spacing: 2) {
-                header(day)
-                Spacer(minLength: 0)
-                Text("Next prayer").font(.system(size: 10, weight: .medium)).foregroundStyle(secondary)
-                Text(n.row.prayer.title).font(.system(size: 18, weight: .bold)).lineLimit(1).minimumScaleFactor(0.7)
-                Text(n.row.main ?? "").font(.system(size: 32, weight: .bold, design: .rounded)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
-                (Text("in ") + Text(n.at, style: .relative)).font(.system(size: 12)).foregroundStyle(accent).lineLimit(1)
-                noteView()
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            VStack(spacing: 3) {
-                ForEach(prayers(day), id: \.prayer) { row in
-                    let on = row.prayer == n.row.prayer
-                    HStack {
-                        Text(row.prayer.short)
+    // Medium: arch on the left, Fajr/Dhuhr/Asr in one column and Maghrib/Isha in the other.
+    private func allArch(_ day: PrayerResponse, _ jam: Bool) -> some View {
+        let rows = prayers(day), next = nextPrayer(day, jam: jam)
+        let left = Array(rows.prefix(3)), right = Array(rows.dropFirst(3))
+        func column(_ list: [Row]) -> some View {
+            VStack(spacing: 5) {
+                ForEach(list, id: \.prayer) { r in
+                    let on = r.prayer == next
+                    HStack(spacing: 4) {
+                        serif(r.prayer.title, 13)
                         Spacer(minLength: 2)
-                        Text(row.main ?? "–").monospacedDigit()
+                        big(start(r), 15)
+                        if jam { jamahChip(r, pt: 10) }
                     }
-                    .font(.system(size: 12, weight: on ? .bold : .regular))
-                    .lineLimit(1).minimumScaleFactor(0.8)
-                    .foregroundStyle(ink(on))
-                    .padding(.horizontal, 6).padding(.vertical, 2)
-                    .background(pill(on))
+                    .foregroundStyle(on ? Color(hex: theme.highlightText) : text)
+                    .padding(.horizontal, 9).frame(height: 32)
+                    .background(Capsule().fill(on ? Color(hex: theme.highlightBg) : text.opacity(0.08)))
                 }
             }
-            .frame(width: 128)
+            .frame(maxWidth: .infinity)
+        }
+        return HStack(spacing: 8) {
+            ArchArt(ink: text, glow: accent).frame(width: 48).frame(maxHeight: .infinity)
+            column(left)
+            Rectangle().fill(text.opacity(0.25)).frame(width: 1).padding(.vertical, 12)
+            column(right)
+        }
+    }
+
+    // Medium: a dotted line through the day, names above and times below.
+    private func allTimeline(_ day: PrayerResponse, _ jam: Bool) -> some View {
+        let rows = prayers(day), next = nextPrayer(day, jam: jam)
+        return HStack(spacing: 0) {
+            ForEach(Array(rows.enumerated()), id: \.element.prayer) { i, r in
+                VStack(spacing: 5) {
+                    serif(r.prayer.title, 14)
+                    HStack(spacing: 0) {
+                        Rectangle().fill(text.opacity(i == 0 ? 0 : 0.5)).frame(height: 1)
+                        Circle().fill(r.prayer == next ? accent : Color.clear).overlay(Circle().stroke(text, lineWidth: 1.5)).frame(width: 9, height: 9)
+                        Rectangle().fill(text.opacity(i == rows.count - 1 ? 0 : 0.5)).frame(height: 1)
+                    }
+                    big(start(r), 20)
+                    if jam { jamahChip(r) }
+                }
+                .frame(maxWidth: .infinity)
+            }
+        }
+    }
+
+    // Medium: five soft tiles with the prayer's own icon.
+    private func allTiles(_ day: PrayerResponse, _ jam: Bool) -> some View {
+        let rows = prayers(day), next = nextPrayer(day, jam: jam)
+        return HStack(spacing: 6) {
+            ForEach(rows, id: \.prayer) { r in
+                let on = r.prayer == next
+                VStack(spacing: 3) {
+                    Image(systemName: r.prayer.symbol).font(.system(size: 17, weight: .light))
+                    serif(r.prayer.title, 12)
+                    big(start(r), 17)
+                    if jam {
+                        Rectangle().fill((on ? Color(hex: theme.highlightText) : text).opacity(0.35)).frame(height: 1).padding(.horizontal, 6)
+                        Text(r.jamaah ?? "–").font(.system(size: 12, weight: .medium)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+                            .foregroundStyle(on ? Color(hex: theme.highlightText) : secondary)
+                    }
+                }
+                .foregroundStyle(on ? Color(hex: theme.highlightText) : text)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(on ? Color(hex: theme.highlightBg) : text.opacity(0.08)))
+            }
         }
     }
 }

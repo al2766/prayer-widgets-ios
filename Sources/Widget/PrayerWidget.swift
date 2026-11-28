@@ -17,8 +17,8 @@ struct PrayerEntry: TimelineEntry {
     let note: String?           // plain-words problem or age note
     var smallTheme = WidgetTheme.all[0].id
     var mediumTheme = WidgetTheme.all[0].id
-    var smallLayout = WidgetLayout.nextFocus.rawValue
-    var mediumLayout = WidgetLayout.classic.rawValue
+    var smallLayout = WidgetLayout.fallback(for: .small).id
+    var mediumLayout = WidgetLayout.fallback(for: .medium).id
 }
 
 struct PrayerProvider: TimelineProvider {
@@ -71,8 +71,12 @@ struct PrayerProvider: TimelineProvider {
                 return [entry(now, nil, nil, "No city saved. Open the app to set up your prayer times. [\(Self.diag)]")]
             }
             await Planner.reschedule(for: day)
-            let tail = TimeLogic.schedule(day).map(\.at).filter { $0 > now }
-            return ([now] + tail).map { entry($0, day.mosque.name, day, nil) }
+            let moments = TimeLogic.moments(day)
+            let tail = moments.filter { $0 > now }
+            // After the last prayer, show tomorrow's real calculated times so "next prayer" is tomorrow's Fajr, not a stale one.
+            let tomorrow = Calendar(identifier: .gregorian).date(byAdding: .day, value: 1, to: now)
+                .flatMap { LocalTimes.day(place: place, now: $0, hanafiAsr: Store.hanafiAsr) }
+            return ([now] + tail).map { entry($0, day.mosque.name, ($0 >= (moments.last ?? .distantFuture) ? tomorrow : nil) ?? day, nil) }
         }
         guard let slug = Store.defaultSlug else {
             return [entry(now, nil, nil, "No masjid saved. Open the app to set up your prayer times. [\(Self.diag)]")]
@@ -92,7 +96,7 @@ struct PrayerProvider: TimelineProvider {
         await Planner.reschedule(for: day)          // best effort: keeps today's alerts current
         let stale = TimeLogic.staleNote(day.freshness)
         let isToday = TimeLogic.isToday(day, now: now)
-        let tail = isToday ? TimeLogic.schedule(day).map(\.at).filter { $0 > now } : []
+        let tail = isToday ? TimeLogic.moments(day).filter { $0 > now } : []
         // Old times get a tiny tag: "Yesterday" for yesterday's day (the server adds the new day just after midnight), a date for anything older.
         let yesterday = TimeLogic.dateString(now.addingTimeInterval(-86_400), zoneId: day.mosque.timezone)
         let dateNote: String? = isToday ? stale : (day.date == yesterday ? "Yesterday" : "Times are from \(day.date)")

@@ -19,15 +19,30 @@ final class DisplayTests: XCTestCase {
     }
 
     func testLayoutsOnlyOfferedWhereTheyFit() {
-        XCTAssertEqual(WidgetLayout.horizontal.resolved(for: .small), .compact)
-        XCTAssertEqual(WidgetLayout.compact.resolved(for: .medium), .classic)
-        XCTAssertEqual(WidgetLayout.nextFocus.resolved(for: .small), .nextFocus)
-        for l in WidgetLayout.allCases { XCTAssertTrue(l.supports(l.previewSize)) }
+        let small = WidgetLayout.options(for: .small), medium = WidgetLayout.options(for: .medium)
+        XCTAssertEqual(small.count, 6)      // 3 designs, start only then with jama'ah
+        XCTAssertEqual(medium.count, 12)    // 2 next + 4 all, each twice
+        for l in small { XCTAssertTrue(l.design.supports(.small)) }
+        for l in medium { XCTAssertTrue(l.design.supports(.medium)) }
+        XCTAssertEqual(WidgetLayout.options(for: .medium, includeJamaah: false).count, 6)
+    }
+
+    func testCarouselOrderIsNextThenAllStartThenJamaah() {
+        let m = WidgetLayout.options(for: .medium)
+        XCTAssertEqual(m.map(\.id).prefix(4), ["nextWide.s", "nextArch.s", "nextWide.j", "nextArch.j"])
+        XCTAssertEqual(m[4].id, "allColumns.s")
+        XCTAssertEqual(m[8].id, "allColumns.j")
+    }
+
+    func testLayoutIdRoundTripsAndOldIdsFallBack() {
+        for l in WidgetLayout.options(for: .medium) + WidgetLayout.options(for: .small) { XCTAssertEqual(WidgetLayout.byId(l.id), l) }
+        XCTAssertEqual(WidgetLayout.byId("classic"), WidgetLayout.fallback(for: .medium))
+        XCTAssertEqual(WidgetLayout(.nextWide, jamaah: true).resolved(for: .small), WidgetLayout.fallback(for: .small))
     }
 
     func testThemeLookupFallsBack() {
         XCTAssertEqual(WidgetTheme.byId("nope").id, WidgetTheme.all[0].id)
-        XCTAssertEqual(WidgetTheme.all.count, 7)
+        XCTAssertEqual(WidgetTheme.all.count, 8)
     }
 }
 

@@ -211,6 +211,10 @@ struct NotificationsView: View {
     @EnvironmentObject var app: AppState
     @State private var prayers = Store.notifyPrayers
     @State private var sunrise = Store.notifySunrise
+    @State private var start = Store.notifyStart
+    @State private var jamaah = Store.notifyJamaah
+    @State private var before = Store.notifyBefore
+    @State private var minutes = Store.notifyMinutes
     @State private var denied = false
 
     var body: some View {
@@ -233,6 +237,37 @@ struct NotificationsView: View {
                 }
             }
             .tint(Palette.teal)
+            if prayers {
+                Section {
+                    if app.usingMasjid {
+                        Toggle(isOn: $start) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Start time")
+                                Text("When each prayer begins").font(.footnote).foregroundStyle(Palette.muted)
+                            }
+                        }
+                        Toggle(isOn: $jamaah) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Jama'ah time")
+                                Text("When the masjid prays together").font(.footnote).foregroundStyle(Palette.muted)
+                            }
+                        }
+                    }
+                    Picker("When", selection: $before) {
+                        Text("At the time").tag(false)
+                        Text("Before").tag(true)
+                    }
+                    .pickerStyle(.segmented)
+                    if before {
+                        Picker("How long before", selection: $minutes) {
+                            ForEach([5, 10, 15, 20, 30, 45, 60], id: \.self) { Text("\($0) minutes").tag($0) }
+                        }
+                    }
+                } header: { Text("Alert me") } footer: {
+                    if app.usingMasjid && !start && !jamaah { Text("Turn on start time, jama'ah time or both, or you will get no prayer alerts.").foregroundStyle(.orange) }
+                }
+                .tint(Palette.teal)
+            }
             if denied {
                 Section {
                     Text("Notifications are turned off for this app in iPhone Settings.").foregroundStyle(.orange)
@@ -248,6 +283,15 @@ struct NotificationsView: View {
         .task { denied = (await Planner.status()) == .denied && (prayers || sunrise) }
         .onChange(of: prayers) { _, on in Task { await apply(on, isSunrise: false) } }
         .onChange(of: sunrise) { _, on in Task { await apply(on, isSunrise: true) } }
+        .onChange(of: start) { _, on in Store.notifyStart = on; Task { await refresh() } }
+        .onChange(of: jamaah) { _, on in Store.notifyJamaah = on; Task { await refresh() } }
+        .onChange(of: before) { _, on in Store.notifyBefore = on; Task { await refresh() } }
+        .onChange(of: minutes) { _, m in Store.notifyMinutes = m; Task { await refresh() } }
+    }
+
+    private func refresh() async {
+        Haptics.tap()
+        await Planner.reschedule(for: app.activeDay())
     }
 
     private func apply(_ on: Bool, isSunrise: Bool) async {
@@ -271,7 +315,7 @@ struct FAQView: View {
     private let items: [(String, String)] = [
         ("Where do the times come from?", "If you follow a masjid, from that masjid's own published timetable, which we read and check. If you choose local prayer times, they are calculated on your phone for your location."),
         ("Why do the times differ from other apps?", "Masjids set their own jama'ah times and may use a different method. Local prayer times use the Moonsighting Committee method, which many UK mosques follow, but not all. If they differ, follow your masjid."),
-        ("My masjid is missing. What do I do?", "Open the Masjids tab and tap Add new. Search for it, or choose Add manually and send the web address of its timetable. We review every request, and My Requests shows what happened."),
+        ("My masjid is missing. What do I do?", "Open the Masjids tab and tap Add masjid. Search for it, or tap Request a masjid and send the web address of its timetable. We aim to add it within 48 hours, and My Requests shows what happened."),
         ("How often do the times update?", "Once a day, early in the morning UK time."),
         ("Why does the widget show yesterday's times early in the morning?", "New times arrive at about 03:30 UTC. Until then the last day's times are shown."),
         ("How do I add the widget?", "Open the Widget tab, then How to. It shows the steps for the home screen and the lock screen."),

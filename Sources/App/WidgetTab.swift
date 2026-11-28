@@ -126,7 +126,7 @@ private struct OptionSheet: View {
     @State private var index = 0
 
     private var themes: [WidgetTheme] { WidgetTheme.all }
-    private var layouts: [WidgetLayout] { WidgetLayout.allCases.filter { $0.supports(kind.size) } }
+    private var layouts: [WidgetLayout] { WidgetLayout.options(for: kind.size, includeJamaah: app.usingMasjid) }
     private var count: Int { kind.theme ? themes.count : layouts.count }
 
     var body: some View {
@@ -159,7 +159,7 @@ private struct OptionSheet: View {
         .presentationDragIndicator(.visible)
         .onAppear {
             index = kind.theme ? (themes.firstIndex { $0.id == app.themeIds[kind.size] } ?? 0)
-                               : (layouts.firstIndex { $0.rawValue == app.layoutIds[kind.size] } ?? 0)
+                               : (layouts.firstIndex { $0.id == app.layoutIds[kind.size] } ?? 0)
         }
     }
 
@@ -174,7 +174,7 @@ private struct OptionSheet: View {
     }
     private func title(_ i: Int) -> String { kind.theme ? themes[i].name : layouts[i].title }
     private func subtitle(_ i: Int) -> String { kind.theme ? "Colours only. Your layout stays the same." : layouts[i].blurb }
-    private func isCurrent(_ i: Int) -> Bool { kind.theme ? themes[i].id == app.themeIds[kind.size] : layouts[i].rawValue == app.layoutIds[kind.size] }
+    private func isCurrent(_ i: Int) -> Bool { kind.theme ? themes[i].id == app.themeIds[kind.size] : layouts[i].id == app.layoutIds[kind.size] }
     private func set(_ i: Int) { if kind.theme { app.setTheme(themes[i], for: kind.size) } else { app.setLayout(layouts[i], for: kind.size) } }
 
     private func go(_ d: Int) {

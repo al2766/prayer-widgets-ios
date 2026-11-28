@@ -39,7 +39,7 @@ public enum Store {
     public static func setThemeId(_ id: String, for size: WidgetSize) { defaults.set(id, forKey: "themeId.\(size.rawValue)") }
 
     public static func layoutId(_ size: WidgetSize) -> String {
-        defaults.string(forKey: "layoutId.\(size.rawValue)") ?? (size == .small ? WidgetLayout.nextFocus.rawValue : WidgetLayout.classic.rawValue)
+        defaults.string(forKey: "layoutId.\(size.rawValue)") ?? WidgetLayout.fallback(for: size).id
     }
     public static func setLayoutId(_ id: String, for size: WidgetSize) { defaults.set(id, forKey: "layoutId.\(size.rawValue)") }
 
@@ -50,6 +50,38 @@ public enum Store {
     public static var notifySunrise: Bool {
         get { defaults.bool(forKey: "notifySunrise") }
         set { defaults.set(newValue, forKey: "notifySunrise") }
+    }
+
+    /// Alert at the start time. On by default, so people who only ever had start alerts keep them.
+    public static var notifyStart: Bool {
+        get { (defaults.object(forKey: "notifyStart") as? Bool) ?? true }
+        set { defaults.set(newValue, forKey: "notifyStart") }
+    }
+    /// Alert at the jama'ah time (masjid mode only).
+    public static var notifyJamaah: Bool {
+        get { defaults.bool(forKey: "notifyJamaah") }
+        set { defaults.set(newValue, forKey: "notifyJamaah") }
+    }
+    /// True = alert some minutes before; false = at the time itself.
+    public static var notifyBefore: Bool {
+        get { defaults.bool(forKey: "notifyBefore") }
+        set { defaults.set(newValue, forKey: "notifyBefore") }
+    }
+    public static var notifyMinutes: Int {
+        get { (defaults.object(forKey: "notifyMinutes") as? Int) ?? 10 }
+        set { defaults.set(newValue, forKey: "notifyMinutes") }
+    }
+
+    /// Masjids the user added to the Masjids tab, in the order added. The default masjid is always shown too.
+    public static var savedSlugs: [String] {
+        get { defaults.stringArray(forKey: "savedSlugs") ?? [] }
+        set { defaults.set(newValue, forKey: "savedSlugs") }
+    }
+    /// Saved masjids with the default first and no repeats. A phone that only had a default masjid shows just that one.
+    public static var mySlugs: [String] {
+        var out: [String] = []
+        for s in ([defaultSlug].compactMap { $0 } + savedSlugs) where !out.contains(s) { out.append(s) }
+        return out
     }
 
     /// The city the user chose for the Qibla direction. nil means "use my device's location".

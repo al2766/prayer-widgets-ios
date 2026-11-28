@@ -18,6 +18,7 @@ final class AppState: ObservableObject {
     @Published var themeIds: [WidgetSize: String] = Dictionary(uniqueKeysWithValues: WidgetSize.allCases.map { ($0, Store.themeId($0)) })
     @Published var layoutIds: [WidgetSize: String] = Dictionary(uniqueKeysWithValues: WidgetSize.allCases.map { ($0, Store.layoutId($0)) })
     @Published var requests: [SavedRequest] = Store.requests
+    @Published var mySlugs: [String] = Store.mySlugs
     @Published var selectedTab = 0
     @Published var toast: String?
     @Published var bootstrapped = false
@@ -40,7 +41,7 @@ final class AppState: ObservableObject {
         return place == nil ? nil : "Local prayer times"
     }
     func theme(_ size: WidgetSize) -> WidgetTheme { WidgetTheme.byId(themeIds[size] ?? WidgetTheme.all[0].id) }
-    func layout(_ size: WidgetSize) -> WidgetLayout { WidgetLayout.byId(layoutIds[size] ?? WidgetLayout.classic.rawValue) }
+    func layout(_ size: WidgetSize) -> WidgetLayout { WidgetLayout.byId(layoutIds[size] ?? WidgetLayout.fallback(for: size).id) }
 
     // MARK: Loading
 
@@ -98,6 +99,7 @@ final class AppState: ObservableObject {
         Store.source = "masjid"
         defaultSlug = m.slug
         usingMasjid = true
+        mySlugs = Store.mySlugs
         Haptics.success()
         showToast("\(m.name) is now your default")
         WidgetCenter.shared.reloadAllTimelines()
@@ -158,9 +160,33 @@ final class AppState: ObservableObject {
     }
 
     func setLayout(_ l: WidgetLayout, for size: WidgetSize) {
-        Store.setLayoutId(l.rawValue, for: size); layoutIds[size] = l.rawValue
+        Store.setLayoutId(l.id, for: size); layoutIds[size] = l.id
         Haptics.success(); showToast("Layout saved. Widgets are updating")
         WidgetCenter.shared.reloadAllTimelines()
+    }
+
+    // MARK: My masjids
+
+    /// The masjids on the Masjids tab: the default first, then the ones added, in the order added.
+    var myMosques: [Mosque] { mySlugs.compactMap { s in mosques.first { $0.slug == s } } }
+    func isAdded(_ m: Mosque) -> Bool { mySlugs.contains(m.slug) }
+
+    func addMasjid(_ m: Mosque) {
+        guard !isAdded(m) else { return }
+        Store.savedSlugs = Store.savedSlugs + [m.slug]
+        mySlugs = Store.mySlugs
+        Haptics.success()
+        showToast("\(m.name) added")
+        Task { await loadDay(m.slug) }
+    }
+
+    /// The default masjid cannot be removed (it is what Home and the widgets show); change the default first.
+    func removeMasjid(_ m: Mosque) {
+        guard m.slug != defaultSlug else { return }
+        Store.savedSlugs = Store.savedSlugs.filter { $0 != m.slug }
+        mySlugs = Store.mySlugs
+        Haptics.tap()
+        showToast("\(m.name) removed")
     }
 
     // MARK: Requests

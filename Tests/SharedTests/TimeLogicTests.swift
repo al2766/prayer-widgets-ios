@@ -41,6 +41,18 @@ final class TimeLogicTests: XCTestCase {
         XCTAssertNil(TimeLogic.next(r, after: late))   // none left today
     }
 
+    func testStartOnlyIgnoresJamaah() throws {
+        let r0 = try fixture()
+        let r = PrayerResponse(mosque: r0.mosque, date: "2026-07-01",
+                               beginning: Times(fajr: "03:00", dhuhr: "13:00"),
+                               jamaah: Times(fajr: "03:30", dhuhr: "13:30"), jamaah2: nil, jumuah: [], freshness: r0.freshness)
+        let zone = TimeZone(identifier: r.mosque.timezone)!
+        let now = TimeLogic.instant("03:10", on: "2026-07-01", zone: zone)!   // after Fajr starts, before Fajr jama'ah
+        XCTAssertEqual(TimeLogic.next(r, after: now, jamaah: false)?.row.prayer, .dhuhr)
+        XCTAssertEqual(TimeLogic.next(r, after: now, jamaah: true)?.row.prayer, .fajr)
+        XCTAssertEqual(TimeLogic.moments(r).count, 4)     // two starts and two jama'ahs
+    }
+
     func testStaleNoteOnlyWhenNotFresh() {
         XCTAssertNil(TimeLogic.staleNote(Freshness(status: "fresh", ageHours: 2)))
         XCTAssertEqual(TimeLogic.staleNote(Freshness(status: "stale", ageHours: 40)), "Times last checked 40 h ago")

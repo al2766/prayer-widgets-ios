@@ -1,33 +1,48 @@
 import SwiftUI
 import Shared
 
-/// "Add Masjid" sheet: search the masjids we already have, or ask us to add a new one by name and web address.
+/// "Add masjid" sheet: every masjid we have, nearest first. Tap + to put one on the Masjids tab. Can't find yours? Request it.
 struct AddMasjidSheet: View {
     @EnvironmentObject var app: AppState
     @Environment(\.dismiss) private var dismiss
 
-    enum Route: Hashable { case manual, received, requests, detail(Mosque) }
+    enum Route: Hashable { case manual, received, detail(Mosque) }
+    private enum Tab { case find, requests }
 
-    /// Opens straight on the "Add Manually" form (used by onboarding's "Request my masjid").
+    /// Opens straight on the request form (used by onboarding's "Request my masjid").
     var startManual = false
 
+    @State private var tab: Tab = .find
     @State private var query = ""
-    @State private var city = "All"
+    @State private var near: Place?
+    @State private var changeNear = false
     @State private var path = NavigationPath()
 
-    private var cities: [String] { Directory.cities(app.mosques) }
-    private var shown: [Mosque] { Directory.filter(app.mosques, city: city, query: query) }
+    private var origin: Place? { near ?? app.place }
+
+    /// Search matches, nearest first when we know where "near" is, else A to Z.
+    private var shown: [Mosque] {
+        let list = Directory.filter(app.mosques, query: query)
+        guard let o = origin else { return list.sorted { $0.name < $1.name } }
+        func d(_ m: Mosque) -> Double {
+            guard let lat = m.lat, let lon = m.lon else { return .infinity }
+            return Directory.miles(fromLat: o.lat, lon: o.lon, toLat: lat, lon: lon)
+        }
+        return list.sorted { d($0) < d($1) }
+    }
+
+    private func distance(_ m: Mosque) -> String? {
+        guard let o = origin, let lat = m.lat, let lon = m.lon else { return nil }
+        return Directory.distanceText(Directory.miles(fromLat: o.lat, lon: o.lon, toLat: lat, lon: lon))
+    }
 
     var body: some View {
         NavigationStack(path: $path) {
             ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
+                VStack(alignment: .leading, spacing: 16) {
                     HStack {
-                        Text("Add Masjid").font(.system(size: 30, weight: .bold))
+                        Text("Add masjid").font(.system(size: 30, weight: .bold))
                         Spacer(minLength: 8)
-                        Button { Haptics.tap(); path.append(Route.requests) } label: {
-                            Label("My requests", systemImage: "list.bullet").font(.system(size: 16, weight: .medium)).foregroundStyle(Palette.teal)
-                        }
                         Button { dismiss() } label: {
                             Image(systemName: "xmark").font(.system(size: 16, weight: .semibold)).foregroundStyle(Palette.text)
                                 .frame(width: 38, height: 38).background(Circle().fill(Palette.surface))
@@ -36,37 +51,13 @@ struct AddMasjidSheet: View {
                     }
                     .padding(.top, 10)
 
-                    HStack(spacing: 10) {
-                        Image(systemName: "magnifyingglass").foregroundStyle(Palette.muted)
-                        TextField("Search masjids by name, city or postcode", text: $query).autocorrectionDisabled().submitLabel(.search)
-                        if !query.isEmpty { Button { query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Palette.muted) } }
+                    HStack(spacing: 4) {
+                        seg("Find masjid", .find)
+                        seg("My requests", .requests)
                     }
-                    .font(.system(size: 16)).padding(.horizontal, 14).frame(height: 50)
-                    .background(Capsule().fill(Color.white).overlay(Capsule().stroke(Palette.line)))
+                    .padding(4).background(Capsule().fill(Palette.surface))
 
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 10) {
-                            chip("All")
-                            ForEach(cities, id: \.self) { chip($0) }
-                        }
-                    }
-
-                    VStack(spacing: 0) {
-                        ForEach(shown) { m in
-                            Button { Haptics.tap(); path.append(Route.detail(m)) } label: { row(m) }.buttonStyle(.plain)
-                            Divider().overlay(Palette.line)
-                        }
-                        if shown.isEmpty {
-                            Text(query.isEmpty ? "No masjids here yet." : "No masjid found for “\(query.trimmingCharacters(in: .whitespaces))”.")
-                                .font(.system(size: 16)).foregroundStyle(Palette.muted).multilineTextAlignment(.center).frame(maxWidth: .infinity).padding(.vertical, 24)
-                        }
-                    }
-
-                    HStack(spacing: 6) {
-                        Text("Can't find your masjid?").foregroundStyle(Palette.muted)
-                        Button("Add manually") { Haptics.tap(); path.append(Route.manual) }.fontWeight(.semibold).foregroundStyle(Palette.teal)
-                    }
-                    .font(.system(size: 17)).frame(maxWidth: .infinity).padding(.top, 6)
+                    if tab == .find { find } else { MyRequestsList() }
                 }
                 .padding(.horizontal, 20).padding(.bottom, 30)
             }
@@ -77,36 +68,84 @@ struct AddMasjidSheet: View {
                 switch r {
                 case .manual: RequestForm(onSent: { path = NavigationPath(); path.append(Route.received) })
                 case .received: RequestReceived(done: { dismiss() })
-                case .requests: RequestsPage()
                 case .detail(let m): MasjidDetailView(mosque: m)
                 }
             }
+            .sheet(isPresented: $changeNear) { CitySheet(current: origin) { near = $0 } }
         }
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         .onAppear { if startManual && path.isEmpty { path.append(Route.manual) } }
     }
 
-    private func chip(_ c: String) -> some View {
-        Button { Haptics.tap(); withAnimation(.easeInOut(duration: 0.2)) { city = c } } label: {
-            Text(c).font(.system(size: 16, weight: .medium)).padding(.horizontal, 18).padding(.vertical, 10)
-                .background(Capsule().fill(city == c ? Palette.teal : Palette.surface))
-                .foregroundStyle(city == c ? Color.white : Palette.text)
+    private func seg(_ title: String, _ t: Tab) -> some View {
+        Button { Haptics.tap(); withAnimation(.easeInOut(duration: 0.2)) { tab = t } } label: {
+            Text(title).font(.system(size: 17, weight: .semibold)).frame(maxWidth: .infinity, minHeight: 46)
+                .foregroundStyle(tab == t ? Color.white : Palette.text)
+                .background(Capsule().fill(tab == t ? Palette.tealDeep : Color.clear))
         }
     }
 
-    private func row(_ m: Mosque) -> some View {
-        HStack(spacing: 16) {
-            MasjidLogo(mosque: m, size: 70)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(m.name).font(.system(size: 20, weight: .bold)).foregroundStyle(Palette.text).multilineTextAlignment(.leading).lineLimit(2)
-                Text(Directory.cityOf(m)).font(.system(size: 16)).foregroundStyle(Palette.muted)
-                if !m.shortLine.isEmpty { Text(m.shortLine).font(.system(size: 15)).foregroundStyle(Palette.muted) }
-            }
-            Spacer(minLength: 0)
-            Image(systemName: "chevron.right").font(.system(size: 16, weight: .semibold)).foregroundStyle(Palette.muted)
+    @ViewBuilder private var find: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "magnifyingglass").foregroundStyle(Palette.muted)
+            TextField("Search masjids by name, city or postcode", text: $query).autocorrectionDisabled().submitLabel(.search)
+            if !query.isEmpty { Button { query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Palette.muted) } }
         }
-        .padding(.vertical, 12).contentShape(Rectangle())
+        .font(.system(size: 16)).padding(.horizontal, 14).frame(height: 50)
+        .background(Capsule().fill(Color.white).overlay(Capsule().stroke(Palette.line)))
+
+        HStack(spacing: 6) {
+            Image(systemName: "location.fill").font(.system(size: 13)).foregroundStyle(Palette.teal)
+            Text(origin.map { "Near \(LocalTimes.shortName($0))" } ?? "All masjids").font(.system(size: 16, weight: .semibold))
+            Spacer()
+            Button("Change") { Haptics.tap(); changeNear = true }.font(.system(size: 16, weight: .semibold)).foregroundStyle(Palette.teal)
+        }
+
+        VStack(spacing: 0) {
+            ForEach(shown) { m in
+                row(m)
+                Divider().overlay(Palette.line)
+            }
+            if shown.isEmpty {
+                Text(app.mosques.isEmpty ? "Loading masjids…" : "No masjid found for “\(query.trimmingCharacters(in: .whitespaces))”.")
+                    .font(.system(size: 16)).foregroundStyle(Palette.muted).multilineTextAlignment(.center).frame(maxWidth: .infinity).padding(.vertical, 24)
+            }
+        }
+
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Can't find your masjid?").font(.system(size: 18, weight: .bold))
+            Text("Request it and we'll aim to add it within 48 hours.").font(.system(size: 16)).foregroundStyle(Palette.muted)
+            Button { Haptics.tap(); path.append(Route.manual) } label: { Text("Request a masjid") }.buttonStyle(TealButtonStyle())
+        }
+        .padding(18).frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Palette.nextRow.opacity(0.7)))
+        .padding(.top, 8)
+    }
+
+    private func row(_ m: Mosque) -> some View {
+        let added = app.isAdded(m)
+        return HStack(spacing: 14) {
+            Button { Haptics.tap(); path.append(Route.detail(m)) } label: {
+                HStack(spacing: 14) {
+                    MasjidLogo(mosque: m, size: 64)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(m.name).font(.system(size: 19, weight: .bold)).foregroundStyle(Palette.text).multilineTextAlignment(.leading).lineLimit(2)
+                        Text([Directory.cityOf(m), distance(m)].compactMap { $0 }.joined(separator: " · ")).font(.system(size: 15)).foregroundStyle(Palette.muted).lineLimit(1)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            Button { if !added { app.addMasjid(m) } } label: {
+                Image(systemName: added ? "checkmark" : "plus").font(.system(size: 18, weight: .semibold))
+                    .foregroundStyle(added ? Color.white : Palette.teal)
+                    .frame(width: 44, height: 44).background(Circle().fill(added ? Palette.teal : Palette.tealSoft))
+            }
+            .accessibilityLabel(added ? "\(m.name) is on your Masjids tab" : "Add \(m.name)")
+        }
+        .padding(.vertical, 12)
     }
 }
 
@@ -128,23 +167,6 @@ private struct RequestReceived: View {
         .background(Palette.bg.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
         .navigationBarBackButtonHidden(true)
-    }
-}
-
-/// "My requests" page with a back button.
-private struct RequestsPage: View {
-    @Environment(\.dismiss) private var dismiss
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                Text("My requests").font(.system(size: 30, weight: .bold))
-                MyRequestsList()
-            }
-            .padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 30)
-        }
-        .safeAreaInset(edge: .top, spacing: 0) { BackBar { dismiss() } }
-        .background(Palette.bg.ignoresSafeArea())
-        .toolbar(.hidden, for: .navigationBar)
     }
 }
 

@@ -38,16 +38,14 @@ final class UserLocation: NSObject, ObservableObject, CLLocationManagerDelegate 
 struct MasjidsView: View {
     @EnvironmentObject var app: AppState
     @StateObject private var loc = UserLocation()
-    @State private var city = "All"
-    @State private var query = ""
     @State private var path: [Mosque] = []
     @State private var showAdd = false
+    @State private var showJummah = false
     @State private var pendingDefault: Mosque?
     @State private var mapsFor: Mosque?
-    private static let visibleChips = 4
 
-    private var cities: [String] { Directory.cities(app.mosques) }
-    private var shown: [Mosque] { Directory.filter(app.mosques, city: city, query: query) }
+    /// Only the default masjid and the ones added from "Add masjid".
+    private var shown: [Mosque] { app.myMosques }
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -59,7 +57,7 @@ struct MasjidsView: View {
                         if app.mosques.isEmpty {
                             emptyText(app.loadingMosques ? "Loading masjids…" : (app.mosquesMessage ?? "No masjids yet."))
                         } else if shown.isEmpty {
-                            emptyText(query.isEmpty ? "No masjids in \(city) yet." : "No masjids match “\(query)”.")
+                            emptyText("No masjids yet. Tap Add masjid to choose one.")
                         }
                         VStack(spacing: 0) {
                             ForEach(shown) { m in
@@ -82,6 +80,7 @@ struct MasjidsView: View {
             .navigationDestination(for: Mosque.self) { MasjidDetailView(mosque: $0) }
             .overlay { if let m = pendingDefault { confirm(m) } }
             .sheet(isPresented: $showAdd) { AddMasjidSheet() }
+            .sheet(isPresented: $showJummah) { JummahView() }
             .sheet(item: $mapsFor) { MapsSheet(mosque: $0) }
         }
     }
@@ -89,55 +88,27 @@ struct MasjidsView: View {
     // MARK: Top bar
 
     private var topBar: some View {
-        VStack(spacing: 14) {
-            HStack(spacing: 12) {
-                HStack(spacing: 10) {
-                    Image(systemName: "magnifyingglass").font(.system(size: 17)).foregroundStyle(Palette.muted)
-                    TextField("Search masjids...", text: $query).submitLabel(.search).autocorrectionDisabled()
-                    if !query.isEmpty { Button { query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Palette.muted) } }
+        HStack(spacing: 10) {
+            Text("Masjids").font(.system(size: 30, weight: .bold)).foregroundStyle(Palette.tealDeep)
+            Spacer(minLength: 4)
+            Button { Haptics.tap(); showJummah = true } label: {
+                HStack(spacing: 5) {
+                    DomeGlyph(size: 18)
+                    Text("Jummah").font(.system(size: 15, weight: .medium))
                 }
-                .font(.system(size: 16))
-                .padding(.horizontal, 14).frame(height: 50)
-                .background(Capsule().fill(Palette.surface))
-
-                Button { Haptics.tap(); showAdd = true } label: {
-                    HStack(spacing: 5) {
-                        Image(systemName: "plus.circle").font(.system(size: 17))
-                        Text("Add new").font(.system(size: 15, weight: .medium))
-                    }
-                    .foregroundStyle(Palette.teal).padding(.horizontal, 13).frame(height: 50)
-                    .background(Capsule().fill(Palette.tealSoft))
-                }
+                .foregroundStyle(Palette.teal).padding(.horizontal, 13).frame(height: 46)
+                .background(Capsule().fill(Palette.tealSoft))
             }
-            .padding(.horizontal, 20)
-
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 10) {
-                    chip("All")
-                    ForEach(cities.prefix(Self.visibleChips), id: \.self) { chip($0) }
-                    if cities.count > Self.visibleChips {
-                        Menu {
-                            ForEach(cities.dropFirst(Self.visibleChips), id: \.self) { c in Button(c) { city = c } }
-                        } label: {
-                            HStack(spacing: 4) { Text("More"); Image(systemName: "chevron.down").font(.system(size: 12, weight: .semibold)) }
-                                .font(.system(size: 17, weight: .medium)).foregroundStyle(Palette.text)
-                                .padding(.horizontal, 18).padding(.vertical, 10).background(Capsule().fill(Palette.surface))
-                        }
-                    }
+            Button { Haptics.tap(); showAdd = true } label: {
+                HStack(spacing: 5) {
+                    Image(systemName: "plus").font(.system(size: 15, weight: .semibold))
+                    Text("Add masjid").font(.system(size: 15, weight: .medium))
                 }
-                .padding(.horizontal, 20)
+                .foregroundStyle(.white).padding(.horizontal, 13).frame(height: 46)
+                .background(Capsule().fill(Palette.teal))
             }
         }
-        .padding(.top, 10).padding(.bottom, 10)
-    }
-
-    private func chip(_ c: String) -> some View {
-        Button { Haptics.tap(); withAnimation(.easeInOut(duration: 0.2)) { city = c } } label: {
-            Text(c).font(.system(size: 17, weight: .medium))
-                .padding(.horizontal, 20).padding(.vertical, 10)
-                .background(Capsule().fill(city == c ? Palette.teal : Palette.surface))
-                .foregroundStyle(city == c ? Color.white : Palette.text)
-        }
+        .padding(.horizontal, 20).padding(.top, 10).padding(.bottom, 8)
     }
 
     // MARK: Rows
@@ -185,6 +156,11 @@ struct MasjidsView: View {
             }
         }
         .padding(.vertical, 14)
+        .contextMenu {
+            if !isDefault && m.slug != app.defaultSlug {
+                Button(role: .destructive) { app.removeMasjid(m) } label: { Label("Remove from Masjids", systemImage: "minus.circle") }
+            }
+        }
     }
 
     private func emptyText(_ s: String) -> some View {
@@ -314,6 +290,11 @@ struct MasjidDetailView: View {
                     Text(app.dayNotes[mosque.slug] ?? "Loading times…").foregroundStyle(Palette.muted)
                 }
                 Button { showMaps = true } label: { Label("Open in Maps", systemImage: "location") }.buttonStyle(SoftButtonStyle())
+                if !app.isAdded(mosque) {
+                    Button { app.addMasjid(mosque) } label: { Label("Add to my masjids", systemImage: "plus") }.buttonStyle(TealButtonStyle())
+                } else if mosque.slug != app.defaultSlug {
+                    Button { app.removeMasjid(mosque); dismiss() } label: { Label("Remove from my masjids", systemImage: "minus.circle") }.buttonStyle(SoftButtonStyle())
+                }
                 if app.usingMasjid && mosque.slug == app.defaultSlug {
                     Button("Default masjid") {}.buttonStyle(TealButtonStyle(enabled: false)).disabled(true)
                 } else {
