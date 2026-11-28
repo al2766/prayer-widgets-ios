@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import Shared
 
 extension Color {
@@ -77,7 +78,7 @@ struct WidgetContent: View {
     }
 }
 
-/// One finished widget picture at the real widget size, used for the previews inside the app.
+/// One finished widget picture at the real widget size for this phone, used for the previews inside the app.
 struct WidgetPreviewCard: View {
     let day: PrayerResponse?
     let theme: WidgetTheme
@@ -85,10 +86,19 @@ struct WidgetPreviewCard: View {
     let size: WidgetSize
     let now: Date
 
+    /// The size the system gives this widget on this phone (Apple's table, by screen size).
+    static func dimensions(_ size: WidgetSize) -> CGSize {
+        let b = UIScreen.main.bounds
+        let d = WidgetMetrics.dimensions(size, screenWidth: Double(min(b.width, b.height)), screenHeight: Double(max(b.width, b.height)))
+        return CGSize(width: d.width, height: d.height)
+    }
+
     var body: some View {
         let l = layout.resolved(for: size)
+        let dim = Self.dimensions(size)
+        let small = Self.dimensions(.small).height
         WidgetContent(day: day, mosqueName: nil, note: day == nil ? "Set up your prayer times to preview" : nil, theme: theme, layout: l, size: size, now: now)
-            .frame(width: size == .small ? 158 : 338, height: 158)
-            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .frame(width: dim.width, height: dim.height)
+            .clipShape(RoundedRectangle(cornerRadius: WidgetMetrics.cornerRadius(smallSide: Double(small)), style: .continuous))
     }
 }

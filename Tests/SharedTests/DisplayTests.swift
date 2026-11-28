@@ -40,6 +40,17 @@ final class DisplayTests: XCTestCase {
         XCTAssertEqual(WidgetLayout(.editorial, jamaah: true).resolved(for: .small), WidgetLayout.fallback(for: .small))
     }
 
+    func testWidgetSizesFollowAppleTable() {
+        func d(_ z: WidgetSize, _ w: Double, _ h: Double) -> [Double] { let r = WidgetMetrics.dimensions(z, screenWidth: w, screenHeight: h); return [r.width, r.height] }
+        XCTAssertEqual(d(.small, 390, 844), [158, 158])
+        XCTAssertEqual(d(.medium, 390, 844), [338, 158])
+        XCTAssertEqual(d(.medium, 430, 932), [364, 170])
+        XCTAssertEqual(d(.small, 320, 568), [141, 141])
+        XCTAssertEqual(d(.medium, 375, 667), [321, 148])
+        XCTAssertEqual(d(.small, 402, 874), [158, 158])     // not in Apple's table: nearest listed width
+        for z in [WidgetSize.small, .medium] { XCTAssertGreaterThan(d(z, 393, 852)[0], 0) }
+    }
+
     func testThemeLookupFallsBack() {
         XCTAssertEqual(WidgetTheme.byId("nope").id, WidgetTheme.all[0].id)
         XCTAssertEqual(WidgetTheme.all.count, 8)

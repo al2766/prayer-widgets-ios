@@ -145,7 +145,7 @@ public struct PrayerWidgetDesign: View {
     private func table(_ w:CGFloat,_ h:CGFloat) -> some View {
         let size=min(16,min(w/(showJamaah ? 12:9),h/10))
         return VStack(spacing:2) {
-            if layout == .cityTable { HStack { label(city,w < 200 ? 12 : 15); Spacer(minLength:4); if let s=sunrise { label("Sunrise \(s)",9).fixedSize() } } }
+            if layout == .cityTable { HStack { label(city,w < 200 ? 12 : 15); Spacer(minLength:4); if let s=sunrise { if w < 200 { HStack(spacing:2) { Image(systemName:"sunrise").font(.system(size:9)); label(s,9) }.fixedSize() } else { label("Sunrise \(s)",9).fixedSize() } } } }
             if layout == .compactHeaders || layout == .cityTable { HStack(spacing:4) { Spacer(); label("Start",9).frame(width:size*3.1); if showJamaah { label("Jama’ah",9).frame(width:size*3) } } }
             ForEach(five) { p in row(p,size:size,capsule:layout == .compactPairs || layout == .compactHeaders).frame(maxHeight:.infinity) }
         }.padding(10)
@@ -192,24 +192,25 @@ public struct PrayerWidgetDesign: View {
             }.padding(10).padding(.bottom, layout == .timeline ? h * 0.12 : 0)
         }
     }
-    private func splitRow(_ p: PrayerDisplay, _ size: CGFloat, _ rowH: CGFloat) -> some View {
-        HStack(spacing: 4) {
+    private func splitRow(_ p: PrayerDisplay, _ size: CGFloat, _ rowH: CGFloat, narrow: Bool) -> some View {
+        HStack(spacing: narrow ? 2 : 4) {
             label(p.name, size, serif: true).frame(maxWidth: .infinity, alignment: .leading)
             time(p.start, size)
-            if showJamaah { chip { time(p.jamaah ?? "—", size * 0.82) } }
+            if showJamaah { time(p.jamaah ?? "—", size * (narrow ? 0.9 : 0.82)).padding(.horizontal, narrow ? 3 : 5).padding(.vertical, 2).background(palette.accent.opacity(0.24), in: Capsule()) }
         }
-        .padding(.horizontal, 8).frame(height: rowH)
+        .padding(.horizontal, narrow ? 5 : 8).frame(height: rowH)
         .background(palette.accent.opacity(0.14), in: Capsule())
     }
     private func split(_ w: CGFloat, _ h: CGFloat) -> some View {
-        let size = min(15, (w - 70) / (showJamaah ? 23 : 17))
+        let narrow = w < 320
+        let size = min(15, (w - (narrow ? 60 : 70)) / (showJamaah ? (narrow ? 19 : 23) : 17))
         let rowH = (h - 18 - 8 - 10) / 3
         let left = Array(five.prefix(3)), right = Array(five.dropFirst(3))
-        return HStack(spacing: 7) {
-            archArt.frame(width: w * 0.16, height: h * 0.8)
-            VStack(spacing: 5) { ForEach(left) { p in splitRow(p, size, rowH) }; Spacer(minLength: 0) }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        return HStack(spacing: narrow ? 5 : 7) {
+            archArt.frame(width: w * (narrow ? 0.12 : 0.16), height: h * 0.8)
+            VStack(spacing: 5) { ForEach(left) { p in splitRow(p, size, rowH, narrow: narrow) }; Spacer(minLength: 0) }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             Rectangle().fill(palette.accent.opacity(0.6)).frame(width: 0.7, height: h * 0.75)
-            VStack(spacing: 5) { ForEach(right) { p in splitRow(p, size, rowH) }; Spacer(minLength: 0) }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            VStack(spacing: 5) { ForEach(right) { p in splitRow(p, size, rowH, narrow: narrow) }; Spacer(minLength: 0) }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }.padding(9).padding(.vertical, 4)
     }
     public var body: some View {

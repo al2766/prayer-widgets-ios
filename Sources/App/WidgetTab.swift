@@ -57,7 +57,8 @@ private struct CustomisePane: View {
 
     @ViewBuilder private func preview(_ size: WidgetSize) -> some View {
         let card = WidgetPreviewCard(day: app.activeDay(), theme: app.theme(size), layout: app.layout(size).resolved(for: size), size: size, now: Date())
-        if size == .medium { FitPreview(width: 338, height: 158) { card } } else { card }
+        let dim = WidgetPreviewCard.dimensions(size)
+        if size == .medium { FitPreview(width: dim.width, height: dim.height) { card } } else { card }
     }
 
     @ViewBuilder private func section(_ size: WidgetSize) -> some View {
@@ -164,7 +165,7 @@ private struct OptionSheet: View {
     }
 
     @ViewBuilder private func preview(_ i: Int) -> some View {
-        FitPreview(width: kind.size == .small ? 158 : 338, height: 158) {
+        FitPreview(width: WidgetPreviewCard.dimensions(kind.size).width, height: WidgetPreviewCard.dimensions(kind.size).height) {
             if kind.theme {
                 WidgetPreviewCard(day: app.activeDay(), theme: themes[i], layout: app.layout(kind.size).resolved(for: kind.size), size: kind.size, now: Date())
             } else {

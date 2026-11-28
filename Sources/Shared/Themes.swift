@@ -98,3 +98,25 @@ public struct WidgetLayout: Hashable, Identifiable {
         return WidgetLayout(d, jamaah: parts[1] == "j")
     }
 }
+
+/// Real widget sizes in points per iPhone screen size, from Apple's Human Interface Guidelines (Widgets > Specifications > iOS dimensions).
+/// Small is square; medium is about 2.14 times as wide as it is tall. Screens not in Apple's table use the nearest listed width.
+public enum WidgetMetrics {
+    // screen width, screen height, small side, medium width, medium height
+    static let table: [(w: Double, h: Double, small: Double, medW: Double, medH: Double)] = [
+        (430, 932, 170, 364, 170), (428, 926, 170, 364, 170), (414, 896, 169, 360, 169), (414, 736, 159, 348, 157),
+        (393, 852, 158, 338, 158), (390, 844, 158, 338, 158), (375, 812, 155, 329, 155), (375, 667, 148, 321, 148),
+        (360, 780, 155, 329, 155), (320, 568, 141, 292, 141),
+    ]
+
+    public static func dimensions(_ size: WidgetSize, screenWidth: Double, screenHeight: Double) -> (width: Double, height: Double) {
+        let row = table.min { a, b in
+            let da = abs(a.w - screenWidth) * 1000 + abs(a.h - screenHeight), db = abs(b.w - screenWidth) * 1000 + abs(b.h - screenHeight)
+            return da < db
+        }!
+        return size == .small ? (row.small, row.small) : (row.medW, row.medH)
+    }
+
+    /// Corner radius that matches the system widget shape (22 pt on a 158 pt widget).
+    public static func cornerRadius(smallSide: Double) -> Double { smallSide * 22 / 158 }
+}
