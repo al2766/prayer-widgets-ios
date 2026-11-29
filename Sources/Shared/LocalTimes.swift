@@ -40,3 +40,26 @@ public enum LocalTimes {
                               freshness: Freshness(status: "fresh", ageHours: 0, lastSuccessAt: nowISO, lastVerifiedAt: nowISO))
     }
 }
+
+public extension PrayerResponse {
+    /// Some masjids do not publish sunrise. This fills it with the calculated sunrise for the masjid's own pin
+    /// (or the user's chosen place when the masjid has no pin), so every screen and widget shows the same rows.
+    /// Times the masjid did publish are never changed.
+    func sunriseFilled() -> PrayerResponse {
+        guard beginning.sunrise == nil else { return self }
+        let lat: Double, lon: Double
+        if let a = mosque.lat, let b = mosque.lon { lat = a; lon = b }
+        else if let p = Store.place { lat = p.lat; lon = p.lon }
+        else { return self }
+        let d = date.split(separator: "-").compactMap { Int($0) }
+        guard d.count == 3,
+              let t = PrayerTimes(coordinates: Coordinates(latitude: lat, longitude: lon),
+                                  date: DateComponents(year: d[0], month: d[1], day: d[2]),
+                                  calculationParameters: CalculationMethod.moonsightingCommittee.params) else { return self }
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_GB"); f.timeZone = TimeZone(identifier: mosque.timezone) ?? TimeZone(identifier: LocalTimes.zoneId); f.dateFormat = "HH:mm"
+        var b = beginning
+        b.sunrise = f.string(from: t.sunrise)
+        return PrayerResponse(mosque: mosque, date: date, beginning: b, jamaah: jamaah, jamaah2: jamaah2, jumuah: jumuah, freshness: freshness)
+    }
+}

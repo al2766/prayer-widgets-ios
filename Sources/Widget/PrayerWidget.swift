@@ -153,7 +153,8 @@ struct LockWidgetView: View {
         .containerBackground(.clear, for: .widget)
     }
 
-    @ViewBuilder private func grid(_ day: PrayerResponse) -> some View {
+    @ViewBuilder private func grid(_ shown: PrayerResponse) -> some View {
+        let day = shown.sunriseFilled()
         let prayers = part.prayers
         let rows = Dictionary(uniqueKeysWithValues: TimeLogic.rows(day).map { ($0.prayer, $0) })
         let jam = rows.values.contains { $0.jamaah != nil }     // locally calculated times have no jama'ah row
@@ -170,7 +171,7 @@ struct LockWidgetView: View {
                 GridRow {
                     if part == .left { DomeIcon().frame(width: 12) }
                     ForEach(prayers, id: \.self) { p in
-                        Text(p == .sunrise ? "–" : (rows[p]?.jamaah ?? "–"))
+                        Text(p == .sunrise ? (rows[p]?.begins ?? "–") : (rows[p]?.jamaah ?? "–"))   // sunrise repeats its time here
                     }
                 }
             }

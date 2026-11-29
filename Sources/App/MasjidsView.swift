@@ -36,11 +36,13 @@ final class UserLocation: NSObject, ObservableObject, CLLocationManagerDelegate 
 }
 
 struct MasjidsView: View {
+    enum Pane { case mine, nearby }
+
     @EnvironmentObject var app: AppState
     @StateObject private var loc = UserLocation()
     @State private var path: [Mosque] = []
     @State private var showAdd = false
-    @State private var showJummah = false
+    @State private var pane: Pane = .mine
     @State private var pendingDefault: Mosque?
     @State private var mapsFor: Mosque?
 
@@ -51,36 +53,40 @@ struct MasjidsView: View {
         NavigationStack(path: $path) {
             VStack(spacing: 0) {
                 topBar
-                ScrollView {
-                    LazyVStack(spacing: 0) {
-                        if let msg = app.mosquesMessage, !app.mosques.isEmpty { Text(msg).font(.footnote).foregroundStyle(.orange).padding(.vertical, 6) }
-                        if app.mosques.isEmpty {
-                            emptyText(app.loadingMosques ? "Loading masjids…" : (app.mosquesMessage ?? "No masjids yet."))
-                        } else if shown.isEmpty {
-                            emptyText("No masjids yet. Tap Add masjid to choose one.")
-                        }
-                        VStack(spacing: 0) {
-                            ForEach(shown) { m in
-                                row(m)
-                                Divider().overlay(Palette.line)
+                if pane == .mine {
+                    ScrollView {
+                        LazyVStack(spacing: 0) {
+                            if let msg = app.mosquesMessage, !app.mosques.isEmpty { Text(msg).font(.footnote).foregroundStyle(.orange).padding(.vertical, 6) }
+                            if app.mosques.isEmpty {
+                                emptyText(app.loadingMosques ? "Loading masjids…" : (app.mosquesMessage ?? "No masjids yet."))
+                            } else if shown.isEmpty {
+                                emptyText("No masjids yet. Tap + to choose one.")
+                            }
+                            VStack(spacing: 0) {
+                                ForEach(shown) { m in
+                                    row(m)
+                                    Divider().overlay(Palette.line)
+                                }
+                            }
+                            if loc.status == .notDetermined && !shown.isEmpty {
+                                Button { Haptics.tap(); loc.requestAccess() } label: { Label("Show how far each masjid is", systemImage: "location") }
+                                    .font(.system(size: 15, weight: .medium)).foregroundStyle(Palette.teal).padding(.top, 16)
                             }
                         }
-                        if loc.status == .notDetermined && !shown.isEmpty {
-                            Button { Haptics.tap(); loc.requestAccess() } label: { Label("Show how far each masjid is", systemImage: "location") }
-                                .font(.system(size: 15, weight: .medium)).foregroundStyle(Palette.teal).padding(.top, 16)
-                        }
+                        .padding(.horizontal, 20).padding(.bottom, 24)
                     }
-                    .padding(.horizontal, 20).padding(.bottom, 24)
+                    .refreshable { await app.loadMosques() }
+                    .tabBarClearance()
+                } else {
+                    NearbyView(loc: loc, open: { path.append($0) }, directions: { mapsFor = $0 })
                 }
-                .refreshable { await app.loadMosques() }
-                .tabBarClearance()
             }
             .background(Palette.bg.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: Mosque.self) { MasjidDetailView(mosque: $0) }
             .overlay { if let m = pendingDefault { confirm(m) } }
             .sheet(isPresented: $showAdd) { AddMasjidSheet() }
-            .sheet(isPresented: $showJummah) { JummahView() }
+            .onChange(of: app.selectedTab) { _, t in if t == 1 { pane = .mine } }   // entering the tab always starts on My Masjids
             .sheet(item: $mapsFor) { MapsSheet(mosque: $0) }
         }
     }
@@ -88,29 +94,34 @@ struct MasjidsView: View {
     // MARK: Top bar
 
     private var topBar: some View {
-        // Two separate buttons, not a switch: each has its own rounded-rectangle shape, so neither looks "selected".
-        HStack(spacing: 12) {
-            Button { Haptics.tap(); showJummah = true } label: {
-                HStack(spacing: 8) {
-                    DomeGlyph(size: 22)
-                    Text("Jummah")
-                }
-                .font(.system(size: 19, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.75)
-                .foregroundStyle(Palette.tealDeep).frame(maxWidth: .infinity, minHeight: 54)
-                .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Palette.surface))
-                .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Palette.tealDeep, lineWidth: 1.5))
-            }
+        HStack(spacing: 10) {
+            panePill("My Masjids", on: pane == .mine) { DomeGlyph(size: 22) } action: { pane = .mine }
+            panePill("Nearby", on: pane == .nearby) { Image(systemName: "location.fill").font(.system(size: 18, weight: .semibold)) } action: { pane = .nearby }
             Button { Haptics.tap(); showAdd = true } label: {
-                HStack(spacing: 8) {
-                    Image(systemName: "plus").font(.system(size: 17, weight: .semibold))
-                    Text("Add masjid")
-                }
-                .font(.system(size: 19, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.75)
-                .foregroundStyle(.white).frame(maxWidth: .infinity, minHeight: 54)
-                .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Palette.tealDeep))
+                Image(systemName: "plus").font(.system(size: 22, weight: .semibold)).foregroundStyle(Palette.tealDeep)
+                    .frame(width: 54, height: 54)
+                    .background(Circle().fill(Palette.surface))
+                    .overlay(Circle().stroke(Palette.tealDeep, lineWidth: 1.5))
             }
+            .accessibilityLabel("Add masjid")
         }
-        .padding(.horizontal, 20).padding(.top, 12).padding(.bottom, 8)
+        .padding(.horizontal, 20).padding(.top, 12).padding(.bottom, 10)
+    }
+
+    /// A switch pill: filled when on, outlined when off. Exactly one is on at a time.
+    private func panePill<Icon: View>(_ title: String, on: Bool, @ViewBuilder icon: () -> Icon, action: @escaping () -> Void) -> some View {
+        Button { Haptics.tap(); withAnimation(.easeInOut(duration: 0.2)) { action() } } label: {
+            HStack(spacing: 8) {
+                icon()
+                Text(title)
+            }
+            .font(.system(size: 19, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.75)
+            .foregroundStyle(on ? Color.white : Palette.tealDeep)
+            .frame(maxWidth: .infinity, minHeight: 54)
+            .background(Capsule().fill(on ? Palette.tealDeep : Palette.surface))
+            .overlay(Capsule().stroke(Palette.tealDeep, lineWidth: on ? 0 : 1.5))
+        }
+        .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
     }
 
     // MARK: Rows

@@ -36,7 +36,7 @@ struct WidgetContent: View {
     }
 
     var body: some View {
-        if let day { drawn(day) } else { empty }
+        if let day { drawn(day.sunriseFilled()) } else { empty }
     }
 
     private var empty: some View {

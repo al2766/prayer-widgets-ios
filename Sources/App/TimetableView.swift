@@ -3,10 +3,12 @@ import Shared
 
 /// Today's timetable: prayer, start time, jama'ah time. The next prayer sits in a teal bar.
 struct TimetableView: View {
-    let day: PrayerResponse
+    let given: PrayerResponse
     let now: Date
+    init(day: PrayerResponse, now: Date) { self.given = day; self.now = now }
 
     var body: some View {
+        let day = given.sunriseFilled()
         let next = TimeLogic.next(day, after: now)
         let rows = TimeLogic.rows(day)
         let jam = rows.contains { $0.jamaah != nil }          // locally calculated times have no jama'ah
