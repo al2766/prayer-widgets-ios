@@ -102,12 +102,12 @@ struct NearbyView: View {
                 }
             } label: {
                 HStack(spacing: 8) {
-                    Image(systemName: "mappin.and.ellipse").font(.system(size: 18))
-                    Text(city ?? (located ? "Near me" : "Choose a city")).font(.system(size: 19, weight: .semibold)).lineLimit(1)
-                    Image(systemName: "chevron.down").font(.system(size: 14, weight: .semibold))
+                    Image(systemName: "mappin").font(.system(size: 16, weight: .semibold))
+                    Text(city ?? (located ? "Near me" : "Choose a city")).font(.system(size: 17, weight: .semibold)).lineLimit(1)
+                    Image(systemName: "chevron.down").font(.system(size: 13, weight: .semibold))
                     Spacer(minLength: 0)
                 }
-                .foregroundStyle(Palette.tealDeep).padding(.horizontal, 16).frame(maxWidth: .infinity, minHeight: 50)
+                .foregroundStyle(Palette.tealDeep).padding(.horizontal, 16).frame(maxWidth: .infinity, minHeight: 48)
                 .background(Capsule().fill(Palette.surface))
             }
             .accessibilityLabel("City")
@@ -123,18 +123,18 @@ struct NearbyView: View {
             } label: {
                 Image(systemName: "line.3.horizontal.decrease").font(.system(size: 18, weight: .semibold))
                     .foregroundStyle(onlyJummah ? Color.white : Palette.tealDeep)
-                    .frame(width: 50, height: 50).background(Circle().fill(onlyJummah ? Palette.tealDeep : Palette.surface))
+                    .frame(width: 48, height: 48).background(Circle().fill(onlyJummah ? Palette.tealDeep : Palette.surface))
             }
             .accessibilityLabel("Filter")
         }
-        .padding(.horizontal, 20)
+        .padding(.horizontal, 16).padding(.bottom, 6)
     }
 
     private func modeButton(_ icon: String, label: String, on: Bool, action: @escaping () -> Void) -> some View {
         Button { Haptics.tap(); withAnimation(.easeInOut(duration: 0.2)) { action() } } label: {
             Image(systemName: icon).font(.system(size: 17, weight: .semibold))
                 .foregroundStyle(on ? Color.white : Palette.tealDeep)
-                .frame(width: 44, height: 44).background(Circle().fill(on ? Palette.tealDeep : Color.clear))
+                .frame(width: 42, height: 42).background(Circle().fill(on ? Palette.tealDeep : Color.clear))
         }
         .accessibilityLabel(label)
     }
@@ -184,7 +184,7 @@ struct NearbyView: View {
                             .foregroundStyle(Palette.muted).frame(maxWidth: .infinity).padding(.top, 40)
                     }
                 }
-                .padding(.horizontal, 20)
+                .padding(.horizontal, 20).padding(.top, 8)
             }
         }
         .refreshable { await app.loadMosques() }
@@ -251,7 +251,7 @@ private struct NearbyRow: View {
     let directions: (Mosque) -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 14) {
                 HStack(spacing: 14) {
                     MasjidLogo(mosque: mosque, size: 64)
@@ -274,10 +274,10 @@ private struct NearbyRow: View {
                 .accessibilityLabel("Directions to \(mosque.name)")
             }
             NearbyStrip(day: app.days[mosque.slug], now: now)
-                .padding(.horizontal, 14).padding(.vertical, 10).frame(maxWidth: .infinity, alignment: .leading)
-                .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Palette.tealSoft.opacity(0.7)))
+                .padding(.horizontal, 18).padding(.vertical, 14).frame(maxWidth: .infinity, alignment: .leading)
+                .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Palette.tealSoft.opacity(0.7)))
         }
-        .padding(.vertical, 14)
+        .padding(.vertical, 20)
         .task { if app.days[mosque.slug] == nil { await app.loadDay(mosque.slug) } }
     }
 }
@@ -291,29 +291,26 @@ private struct NearbyStrip: View {
     var body: some View {
         if let day {
             let next = TimeLogic.next(day, after: now)
+            // After the last prayer the Studio has no times for tomorrow yet, so Fajr is shown as "usually" today's time. Never as a fact.
+            let tomorrow = (next == nil && TimeLogic.isToday(day, now: now)) ? TimeLogic.schedule(day).first : nil
             let jumuah = day.jumuah.sorted()
-            if next == nil && jumuah.isEmpty {
-                Text(TimeLogic.isToday(day, now: now) ? "No more prayers today" : "Times not up to date").font(.system(size: 15)).foregroundStyle(Palette.muted)
+            if next == nil && tomorrow == nil && jumuah.isEmpty {
+                Text("Times not up to date").font(.system(size: 15)).foregroundStyle(Palette.muted)
             } else {
-                HStack(alignment: .center, spacing: 14) {
+                HStack(alignment: .center, spacing: 18) {
                     if let next {
-                        VStack(alignment: .leading, spacing: 1) {
-                            HStack(spacing: 6) {
-                                DomeGlyph(size: 16)
-                                Text(next.row.prayer.title).font(.system(size: 16, weight: .semibold))
-                            }
-                            .foregroundStyle(Palette.tealDeep)
-                            Text(next.row.main ?? "–").font(.system(size: 26, weight: .bold, design: .rounded)).monospacedDigit().foregroundStyle(Palette.text)
-                        }
+                        prayerBlock(title: next.row.prayer.title, time: next.row.main ?? "–", caption: nil)
+                    } else if let t = tomorrow {
+                        prayerBlock(title: "\(t.row.prayer.title) tomorrow", time: t.row.main ?? "–", caption: "usually")
                     }
-                    if next != nil && !jumuah.isEmpty { Rectangle().fill(Palette.line).frame(width: 1, height: 44) }
+                    if (next != nil || tomorrow != nil) && !jumuah.isEmpty { Rectangle().fill(Palette.line).frame(width: 1, height: 48) }
                     if !jumuah.isEmpty {
-                        VStack(alignment: .leading, spacing: 4) {
+                        VStack(alignment: .leading, spacing: 8) {
                             Label("Jummah", systemImage: "calendar").font(.system(size: 15, weight: .semibold)).foregroundStyle(Palette.tealDeep)
-                            HStack(spacing: 6) {
+                            HStack(spacing: 8) {
                                 ForEach(jumuah, id: \.self) { t in
                                     Text(t).font(.system(size: 16, weight: .bold, design: .rounded)).monospacedDigit().foregroundStyle(Palette.tealDeep)
-                                        .padding(.horizontal, 10).padding(.vertical, 4).background(Capsule().fill(Palette.nextRow))
+                                        .padding(.horizontal, 12).padding(.vertical, 5).background(Capsule().fill(Color.white.opacity(0.8)))
                                 }
                             }
                         }
@@ -324,6 +321,21 @@ private struct NearbyStrip: View {
         } else {
             Text("Loading times…").font(.system(size: 15)).foregroundStyle(Palette.muted)
         }
+    }
+
+    private func prayerBlock(title: String, time: String, caption: String?) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 6) {
+                DomeGlyph(size: 16)
+                Text(title).font(.system(size: 16, weight: .semibold)).lineLimit(1)
+            }
+            .foregroundStyle(Palette.tealDeep)
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                if let caption { Text(caption).font(.system(size: 14)).foregroundStyle(Palette.muted) }
+                Text(time).font(.system(size: 26, weight: .bold, design: .rounded)).monospacedDigit().foregroundStyle(Palette.text)
+            }
+        }
+        .fixedSize(horizontal: true, vertical: false)
     }
 }
 

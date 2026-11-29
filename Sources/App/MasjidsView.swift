@@ -95,29 +95,30 @@ struct MasjidsView: View {
 
     private var topBar: some View {
         HStack(spacing: 10) {
-            panePill("My Masjids", on: pane == .mine) { DomeGlyph(size: 22) } action: { pane = .mine }
-            panePill("Nearby", on: pane == .nearby) { Image(systemName: "location.fill").font(.system(size: 18, weight: .semibold)) } action: { pane = .nearby }
+            panePill("My Masjids", on: pane == .mine) { DomeGlyph(size: 20) } action: { pane = .mine }
+            panePill("Nearby", on: pane == .nearby) { Image(systemName: "location.fill").font(.system(size: 16, weight: .semibold)) } action: { pane = .nearby }
             Button { Haptics.tap(); showAdd = true } label: {
-                Image(systemName: "plus").font(.system(size: 22, weight: .semibold)).foregroundStyle(Palette.tealDeep)
-                    .frame(width: 54, height: 54)
+                Image(systemName: "plus").font(.system(size: 21, weight: .semibold)).foregroundStyle(Palette.tealDeep)
+                    .frame(width: 50, height: 50)
                     .background(Circle().fill(Palette.surface))
                     .overlay(Circle().stroke(Palette.tealDeep, lineWidth: 1.5))
             }
             .accessibilityLabel("Add masjid")
         }
-        .padding(.horizontal, 20).padding(.top, 12).padding(.bottom, 10)
+        .padding(.horizontal, 16).padding(.top, 12).padding(.bottom, 12)
     }
 
     /// A switch pill: filled when on, outlined when off. Exactly one is on at a time.
     private func panePill<Icon: View>(_ title: String, on: Bool, @ViewBuilder icon: () -> Icon, action: @escaping () -> Void) -> some View {
         Button { Haptics.tap(); withAnimation(.easeInOut(duration: 0.2)) { action() } } label: {
-            HStack(spacing: 8) {
+            HStack(spacing: 7) {
                 icon()
                 Text(title)
             }
-            .font(.system(size: 19, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.75)
+            .font(.system(size: 17, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.85)
             .foregroundStyle(on ? Color.white : Palette.tealDeep)
-            .frame(maxWidth: .infinity, minHeight: 54)
+            .padding(.horizontal, 12)
+            .frame(maxWidth: .infinity, minHeight: 50)
             .background(Capsule().fill(on ? Palette.tealDeep : Palette.surface))
             .overlay(Capsule().stroke(Palette.tealDeep, lineWidth: on ? 0 : 1.5))
         }
