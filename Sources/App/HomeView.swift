@@ -99,19 +99,21 @@ struct NextPrayerCard: View {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(alignment: .top, spacing: 14) {
                     VStack(alignment: .leading, spacing: 6) {
-                        Text(next.row.prayer.title).font(.system(size: 44, weight: .bold)).lineLimit(1).minimumScaleFactor(0.6)
+                        Text(next.row.prayer.title).font(.system(size: 40, weight: .bold)).lineLimit(1).minimumScaleFactor(0.5)
                         Text(TimeLogic.countdown(to: next.at, from: now)).font(.system(size: 22, weight: .semibold)).foregroundStyle(Palette.turquoise).lineLimit(1).minimumScaleFactor(0.7)
                     }
                     .layoutPriority(1)
                     Rectangle().fill(Color.white.opacity(0.28)).frame(width: 1, height: 74).padding(.top, 4)
-                    HStack(spacing: 16) {
+                    // The times never truncate: they keep their natural size and the prayer name shrinks instead.
+                    HStack(spacing: 12) {
                         timeColumn("Start", next.row.begins)
                         if next.row.jamaah != nil { timeColumn("Jama'ah", next.row.jamaah) }
                     }
+                    .fixedSize(horizontal: true, vertical: false).layoutPriority(2)
                 }
                 .foregroundStyle(.white)
             }
-            .padding(.horizontal, 24).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            .padding(.horizontal, 20).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         }
         .frame(height: 190)
         .clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
@@ -120,8 +122,8 @@ struct NextPrayerCard: View {
 
     private func timeColumn(_ title: String, _ t: String?) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(.system(size: 17, weight: .regular)).foregroundStyle(.white.opacity(0.9))
-            Text(t ?? "–").font(.system(size: 31, weight: .bold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+            Text(title).font(.system(size: 16, weight: .regular)).foregroundStyle(.white.opacity(0.9)).lineLimit(1)
+            Text(t ?? "–").font(.system(size: 28, weight: .bold)).monospacedDigit().lineLimit(1)
         }
     }
 }

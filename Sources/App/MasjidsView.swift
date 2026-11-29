@@ -88,14 +88,17 @@ struct MasjidsView: View {
     // MARK: Top bar
 
     private var topBar: some View {
-        HStack(spacing: 4) {
+        // Two separate buttons, not a switch: each has its own rounded-rectangle shape, so neither looks "selected".
+        HStack(spacing: 12) {
             Button { Haptics.tap(); showJummah = true } label: {
                 HStack(spacing: 8) {
                     DomeGlyph(size: 22)
                     Text("Jummah")
                 }
                 .font(.system(size: 19, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.75)
-                .foregroundStyle(Palette.text).frame(maxWidth: .infinity, minHeight: 54)
+                .foregroundStyle(Palette.tealDeep).frame(maxWidth: .infinity, minHeight: 54)
+                .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Palette.surface))
+                .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Palette.tealDeep, lineWidth: 1.5))
             }
             Button { Haptics.tap(); showAdd = true } label: {
                 HStack(spacing: 8) {
@@ -104,10 +107,9 @@ struct MasjidsView: View {
                 }
                 .font(.system(size: 19, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.75)
                 .foregroundStyle(.white).frame(maxWidth: .infinity, minHeight: 54)
-                .background(Capsule().fill(Palette.tealDeep))
+                .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Palette.tealDeep))
             }
         }
-        .padding(4).background(Capsule().fill(Palette.surface))
         .padding(.horizontal, 20).padding(.top, 12).padding(.bottom, 8)
     }
 
